@@ -1,0 +1,41 @@
+# Local planning and assistant state
+docs/
+openspec/
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+.agents/
+.claude/
+.weir/
+.opencode/
+.codex/
+.cursor/
+.continue/
+.aider*
+.cursorrules
+.github/copilot-instructions.md
+
+# Credentials and local configuration
+.env*
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+*credentials*.json
+*.secret
+secrets/
+
+# Build and test output
+node_modules/
+.pnpm-store/
+dist/
+coverage/
+*.tsbuildinfo
+*.tgz
+*.log
+.cache/
+.tmp/
+.DS_Store
+.idea/
+.vscode/

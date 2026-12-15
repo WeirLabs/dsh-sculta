@@ -1,0 +1,68 @@
+{
+  "name": "dsh-sculta",
+  "version": "0.2.2",
+  "private": true,
+  "type": "module",
+  "description": "Local Sculta modeling tools and interactive 3D preview for DeepSeek Harness",
+  "engines": {
+    "dsh": "^0.3.0-rc.2",
+    "node": ">=22"
+  },
+  "exports": {
+    ".": "./dist/index.js",
+    "./client": "./dist/client.js",
+    "./icon": "./icon.svg",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "files": [
+    "dist/index.js",
+    "dist/worker.js",
+    "dist/convert.py",
+    "dist/client.js",
+    "dist/notices.txt",
+    "icon.svg",
+    "locale/*.json",
+    "cordis.patch.yml"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-client-ui-session",
+        "@deepseek-ai/dsh-api-remotes",
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "biome check . && tsc --noEmit",
+    "test": "node build.mjs && vitest run",
+    "prepack": "node build.mjs"
+  },
+  "dependencies": {
+    "sculta-3d": "0.4.7",
+    "ky": "^1.14.0",
+    "tar": "^7.5.11",
+    "semver": "^7.7.4",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.4.6",
+    "@types/node": "^24.10.0",
+    "@types/react": "^19.2.0",
+    "@types/semver": "^7.7.1",
+    "@types/three": "^0.183.0",
+    "esbuild": "^0.27.3",
+    "react": "^19.2.0",
+    "three": "^0.183.0",
+    "typescript": "~5.9.3",
+    "vitest": "^4.0.18"
+  }
+}
