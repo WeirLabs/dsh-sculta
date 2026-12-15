@@ -1,0 +1,73 @@
+import { z } from "zod";
+import { formats } from "../formats.js";
+
+export { formats };
+
+const name = z.string().trim().min(1).max(128);
+const evaluate = z.strictObject({
+  kind: z.literal("eval"),
+  code: z.string().max(65536).regex(/\S/),
+  unit: z.enum(["m", "cm", "mm", "um", "in", "ft"]).optional(),
+});
+const tx = z
+  .strictObject({
+    kind: z.literal("tx"),
+    action: z.enum(["checkpoint", "rollback", "undo", "reset"]),
+    tag: name.optional(),
+  })
+  .refine(
+    ({ action, tag }) => tag === undefined || action === "checkpoint" || action === "rollback",
+    "Only checkpoint and rollback take a tag",
+  );
+const inspect = z
+  .strictObject({
+    kind: z.literal("inspect"),
+    action: z.enum(["spec", "scene", "part", "lint"]),
+    part: name.optional(),
+  })
+  .refine(
+    ({ action, part }) => (action === "part") === (part !== undefined),
+    "Supply a name only for part inspection",
+  );
+const output = z.strictObject({ kind: z.literal("export"), format: z.enum(formats), part: name.optional() });
+export const changeSchema = z.discriminatedUnion("kind", [evaluate, tx]).readonly();
+export const commandSchema = z.discriminatedUnion("kind", [evaluate, tx, inspect, output]).readonly();
+export type Command = z.infer<typeof commandSchema>;
+export type Change = z.infer<typeof changeSchema>;
+export const jobSchema = z.strictObject({
+  entry: z.url({ protocol: /^file$/ }),
+  discover: z.boolean().optional(),
+  request: z
+    .strictObject({ history: z.array(changeSchema).readonly(), command: commandSchema })
+    .readonly()
+    .optional(),
+});
+export type Job = z.infer<typeof jobSchema>;
+export const resultSchema = z.strictObject({
+  summary: z.string().max(8192),
+  empty: z.boolean(),
+  parts: z.array(z.string()).readonly(),
+  bytes: z.instanceof(Uint8Array).optional(),
+});
+export type Result = {
+  readonly summary: string;
+  readonly empty: boolean;
+  readonly parts: readonly string[];
+  readonly bytes?: Uint8Array;
+};
+const supported = z.array(z.enum(formats)).readonly();
+export const probeSchema = resultSchema.omit({ bytes: true }).extend({
+  capabilities: z.strictObject({ scene: supported, part: supported }).readonly(),
+});
+export type ProbeResult = z.infer<typeof probeSchema>;
+export class EngineError extends Error {
+  constructor(
+    readonly code: "runtime" | "resource" | "geometry" | "syntax",
+    message: string,
+  ) {
+    super(`${code}: ${message}`);
+  }
+}
+export function assertNever(value: never): never {
+  throw new EngineError("runtime", `Unsupported command: ${value}`);
+}
