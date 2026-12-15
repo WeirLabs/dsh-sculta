@@ -1,6 +1,7 @@
 {
   "name": "dsh-sculta",
   "version": "0.2.2",
+  "license": "GPL-3.0-or-later",
   "private": true,
   "type": "module",
   "description": "Local Sculta modeling tools and interactive 3D preview for DeepSeek Harness",
