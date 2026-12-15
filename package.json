@@ -2,7 +2,30 @@
   "name": "dsh-sculta-studio",
   "version": "0.2.2",
   "license": "GPL-3.0-or-later",
-  "private": true,
+  "author": "WeirLabs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/WeirLabs/dsh-sculta-studio.git"
+  },
+  "homepage": "https://github.com/WeirLabs/dsh-sculta-studio#readme",
+  "bugs": {
+    "url": "https://github.com/WeirLabs/dsh-sculta-studio/issues"
+  },
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "dsh-plugin",
+    "sculta",
+    "3d",
+    "cad",
+    "modeling",
+    "threejs",
+    "webassembly"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "type": "module",
   "description": "Local Sculta modeling tools and interactive 3D preview for DeepSeek Harness",
   "engines": {
@@ -23,7 +46,8 @@
     "dist/notices.txt",
     "icon.svg",
     "locale/*.json",
-    "cordis.patch.yml"
+    "cordis.patch.yml",
+    "README.zh-CN.md"
   ],
   "dsh": {
     "bundle": {
