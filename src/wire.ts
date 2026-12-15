@@ -1,0 +1,88 @@
+import { z } from "zod";
+import {
+  actionResult,
+  actions,
+  blenderInput,
+  blenderStatus,
+  details,
+  modelId,
+  revision,
+} from "./workspace-api.js";
+
+// One descriptor table for Host validation, access checks and Client arity.
+function codec(typeSymbol: string, schema: z.ZodType) {
+  return { mode: "strict", typeSymbol, create: () => schema } as const;
+}
+function parameter(name: string, schema: z.ZodType) {
+  return { name, wire: name, source: "json", codec: codec(name, schema) } as const;
+}
+const direct = {
+  service: "sculta",
+  namespace: "sculta",
+  invocation: { kind: "direct" },
+  cancellation: { parameter: "signal" },
+} as const;
+const previewPayload = z.object({ glb: z.instanceof(Uint8Array) });
+const versionInput = z.strictObject({
+  action: z.enum(["list", "check", "install", "update", "switch", "remove"]),
+  version: z.string().max(32).optional(),
+});
+const session = parameter("sessionId", z.string().min(1));
+const selection = [session, parameter("modelId", modelId), parameter("revision", revision)];
+export const contribution = {
+  package: "dsh-sculta",
+  descriptors: [
+    {
+      ...direct,
+      id: "dsh-sculta#act",
+      method: "act",
+      parameters: [session, parameter("input", actions)],
+      result: codec("ActionResult", actionResult),
+    },
+    {
+      ...direct,
+      id: "dsh-sculta#details",
+      method: "details",
+      parameters: [...selection, parameter("offset", revision)],
+      result: codec("Details", details),
+    },
+    {
+      ...direct,
+      id: "dsh-sculta#blender",
+      method: "blender",
+      parameters: [parameter("input", blenderInput)],
+      result: codec("BlenderStatus", blenderStatus),
+    },
+    {
+      ...direct,
+      id: "dsh-sculta#versions",
+      method: "versions",
+      parameters: [parameter("input", versionInput)],
+      result: codec(
+        "VersionStatus",
+        z.object({
+          baseline: z.string(),
+          current: z.string(),
+          installed: z.array(z.string()),
+          available: z.array(z.string()),
+          inUse: z.array(z.string()),
+        }),
+      ),
+    },
+    {
+      ...direct,
+      id: "dsh-sculta#preview",
+      method: "preview",
+      parameters: selection,
+      result: {
+        ...codec("Preview", previewPayload),
+        encode(value: unknown, writeBytes: (bytes: Uint8Array, path: readonly string[]) => null) {
+          return { glb: writeBytes(previewPayload.parse(value).glb, ["glb"]) };
+        },
+        decode(value: unknown) {
+          return previewPayload.parse(value).glb;
+        },
+      },
+    },
+  ],
+} as const;
