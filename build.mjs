@@ -1,5 +1,6 @@
 import { copyFile, readFile, writeFile } from "node:fs/promises";
 import { build } from "esbuild";
+import manifest from "./package.json" with { type: "json" };
 
 const host = {
   platform: "node",
@@ -23,7 +24,7 @@ if (!process.argv.includes("--worker")) {
     external: ["react"],
     outfile: "dist/client.js",
     banner: {
-      js: `window.__ModuleLoader__.load({id:'dsh-sculta',factory(require){const module={exports:{}};`,
+      js: `window.__ModuleLoader__.load({id:${JSON.stringify(manifest.name)},factory(require){const module={exports:{}};`,
     },
     footer: { js: "return module.exports;}});" },
   });

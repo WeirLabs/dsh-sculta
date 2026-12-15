@@ -1,5 +1,8 @@
 import { z } from "zod";
 import { exportFormats } from "./formats.js";
+
+// Session history predates the Studio bundle name. Keep its persisted key stable.
+export const projectionKey = "dsh-sculta";
 export const modelId = z.string().regex(/^(?:default|[a-f0-9-]{36})$/);
 export const name = z
   .string()

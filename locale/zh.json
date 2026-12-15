@@ -1,10 +1,10 @@
 {
   "meta": {
-    "title": "Sculta 三维建模",
+    "title": "DSH Sculta Studio",
     "description": "在对话中创建和检查三维模型，在侧栏实时预览每一步，并管理本地 Sculta 引擎。"
   },
   "ui": {
-    "title": "Sculta 三维建模",
+    "title": "DSH Sculta Studio",
     "guide": "查看和导出当前会话的模型",
     "empty": "场景为空",
     "start": "请在对话中让助手用 Sculta 创建部件。每次成功修改后，这里都会自动更新。",
@@ -70,7 +70,7 @@
     "format": "格式",
     "hiddenIncluded": "显隐和相机设置不影响导出。",
     "unsupported": "当前引擎不支持",
-    "configureHint": "FBX 暂不可用。请在「插件 → Sculta 三维建模」检测 Blender，再重新打开导出。",
+    "configureHint": "FBX 暂不可用。请在「插件 → DSH Sculta Studio」检测 Blender，再重新打开导出。",
     "obj": "仅导出几何体，不附带 MTL 文件。",
     "model": "三维模型",
     "drawing": "工程图",

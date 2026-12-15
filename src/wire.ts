@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { name as packageName } from "../package.json";
 import {
   actionResult,
   actions,
@@ -30,32 +31,32 @@ const versionInput = z.strictObject({
 const session = parameter("sessionId", z.string().min(1));
 const selection = [session, parameter("modelId", modelId), parameter("revision", revision)];
 export const contribution = {
-  package: "dsh-sculta",
+  package: packageName,
   descriptors: [
     {
       ...direct,
-      id: "dsh-sculta#act",
+      id: `${packageName}#act`,
       method: "act",
       parameters: [session, parameter("input", actions)],
       result: codec("ActionResult", actionResult),
     },
     {
       ...direct,
-      id: "dsh-sculta#details",
+      id: `${packageName}#details`,
       method: "details",
       parameters: [...selection, parameter("offset", revision)],
       result: codec("Details", details),
     },
     {
       ...direct,
-      id: "dsh-sculta#blender",
+      id: `${packageName}#blender`,
       method: "blender",
       parameters: [parameter("input", blenderInput)],
       result: codec("BlenderStatus", blenderStatus),
     },
     {
       ...direct,
-      id: "dsh-sculta#versions",
+      id: `${packageName}#versions`,
       method: "versions",
       parameters: [parameter("input", versionInput)],
       result: codec(
@@ -71,7 +72,7 @@ export const contribution = {
     },
     {
       ...direct,
-      id: "dsh-sculta#preview",
+      id: `${packageName}#preview`,
       method: "preview",
       parameters: selection,
       result: {

@@ -2,14 +2,14 @@ import * as React from "react";
 import en from "../../locale/en.json";
 import zh from "../../locale/zh.json";
 import { contribution } from "../wire.js";
-import { workspaceView } from "../workspace-api.js";
+import { projectionKey, workspaceView } from "../workspace-api.js";
 import { Blender } from "./blender.js";
 import type { Copy, Remote, SessionId } from "./remote.js";
 import { Settings } from "./settings.js";
 import { Cube, styles } from "./style.js";
 import { Workspace } from "./workspace.js";
 
-const id = "dsh-sculta";
+const id = contribution.package;
 export const inject = ["remote", "slots", "locale", "sidebarRightTabs"];
 type Dispose = () => void;
 interface SlotProps {
@@ -91,7 +91,7 @@ function Body({ ctx, api, sessionId, useProjection, useAccess }: SlotProps & Ser
   const access = useAccess("sculta/preview");
   const writable = useAccess("sculta/act");
   const details = useAccess("sculta/details");
-  const projection = useProjection(id);
+  const projection = useProjection(projectionKey);
   const view = workspaceView.safeParse(projection);
   return (
     <section className="sculta sculta-preview">

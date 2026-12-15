@@ -2,7 +2,7 @@ import { z } from "zod";
 import { commandEnd, commandStart } from "./commands.js";
 import { EngineError } from "./engine/protocol.js";
 import { defaultId, eventSchema, legacy, type Model, type Mutation, modelSchema, mutate } from "./models.js";
-import { modelId, workspaceView } from "./workspace-api.js";
+import { modelId, projectionKey, workspaceView } from "./workspace-api.js";
 
 export interface Session {
   readonly id: string;
@@ -155,7 +155,7 @@ function fold(state: Scene, event: Event): Scene {
   );
 }
 export const projection = {
-  key: "dsh-sculta",
+  key: projectionKey,
   stateVersion: 5,
   stateSchema,
   init: (): Scene => ({

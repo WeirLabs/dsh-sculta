@@ -1,10 +1,10 @@
 {
   "meta": {
-    "title": "Sculta 3D",
+    "title": "DSH Sculta Studio",
     "description": "Build and inspect 3D models in chat, preview each step in the sidebar, and manage local Sculta engines."
   },
   "ui": {
-    "title": "Sculta 3D",
+    "title": "DSH Sculta Studio",
     "guide": "Explore and export this session’s models",
     "empty": "No geometry yet",
     "start": "Ask the agent to model a part with Sculta. Each successful edit will appear here.",
@@ -70,7 +70,7 @@
     "format": "Format",
     "hiddenIncluded": "Visibility and camera settings don’t affect export.",
     "unsupported": "Unavailable on this engine",
-    "configureHint": "FBX unavailable. Verify Blender in Plugins → Sculta 3D and reopen Export.",
+    "configureHint": "FBX unavailable. Verify Blender in Plugins → DSH Sculta Studio and reopen Export.",
     "obj": "Geometry only, without a separate MTL file.",
     "model": "3D model",
     "drawing": "Technical drawing",
