@@ -1,45 +1,53 @@
-![DSH Sculta Studio 封面：将 Orbit 35 相机的实体与线框视图拼合展示](https://raw.githubusercontent.com/WeirLabs/dsh-sculta-studio/main/assets/readme/studio.webp)
+![DSH Sculta Studio · 实体与线框视图](https://raw.githubusercontent.com/WeirLabs/dsh-sculta-studio/main/assets/readme/studio.webp)
 
 # DSH Sculta Studio
 
-[English](https://github.com/WeirLabs/dsh-sculta-studio/blob/main/README.md) · **简体中文** · [安装](#安装) · [导出](#导出) · [反馈问题](https://github.com/WeirLabs/dsh-sculta-studio/issues)
+[English](https://github.com/WeirLabs/dsh-sculta-studio/blob/main/README.md) · **简体中文** · [安装](#安装) · [工作区](#工作区) · [导出](#导出) · [作品展示](#作品展示) · [反馈问题](https://github.com/WeirLabs/dsh-sculta-studio/issues)
 
-在 DeepSeek Harness 里描述你想做的模型，**一边对话，一边在会话侧栏查看可交互的 3D 预览**。拖动旋转、滚动缩放，或切换到线框检查结构。每次修改成功，预览都会更新。
-
-## 同一台相机，两次修订
-
-封面把 **Orbit 35** 的实体与线框视图拼在了一起。下面是实际侧栏截图：从左边的机身和镜筒，到右边装好镜片、取景器和快门的相机。
-
-| 修订 2 · 机身与镜筒 | 修订 3 · 镜片与操控部件 |
-| :--- | :--- |
-| ![Orbit 35 修订 2：7 个部件，处于历史只读模式，可返回最新修订或创建副本](https://raw.githubusercontent.com/WeirLabs/dsh-sculta-studio/main/assets/readme/revision-2.webp) | ![Orbit 35 修订 3：18 个部件，已加入镜片、取景器和快门按钮](https://raw.githubusercontent.com/WeirLabs/dsh-sculta-studio/main/assets/readme/revision-3.webp) |
-| **7 个部件。** 回看旧设计时，最新修订保持不变。 | **18 个部件。** 展开「部件」，可以隐藏握把，或单独聚焦镜片。 |
-
-想试试另一种镜头？打开「修订历史」，选中修订 2，点击「创建副本」。在新标签页里继续修改，原来的修订 3 仍然保留。
+DSH Sculta Studio 是 DeepSeek Harness 的三维建模插件。在对话中描述尺寸、形状和修改要求，**在会话侧栏实时查看交互式 3D 预览**。每个会话可以管理多个模型，分别保留修订历史和导出记录。
 
 ## 安装
 
-需要 DeepSeek Harness `^0.3.0-rc.2` 和 Node.js 22 或更高版本。如果之前安装过 WeirLabs 的本地版本，请先停用旧插件包。
+适用于 DeepSeek Harness 桌面版 `^0.3.0-rc.2`。如果已安装旧版 WeirLabs 本地插件包，请先停用旧包。以下方式任选其一。
 
-1. 在 DSH 中打开「插件 → 添加插件」。
-2. 从 npm 安装时输入 `dsh-sculta-studio@0.2.2`。本地安装时，选择[从源码构建](#从源码构建)得到的 `.tgz` 文件。
-3. 启用 **DSH Sculta Studio**，在会话右侧栏打开同名标签页。
+### 从 npm 下载安装包
 
-## 试着做一台相机
+在终端中运行：
 
-把下面两段话分两次发给助手。先确认机身比例，再加镜头和按钮。示例用于演示建模过程，生成的细节可能与截图不同。
+```sh
+npm pack dsh-sculta-studio@latest
+```
 
-> 用 Sculta 新建模型 Orbit 35。做一个 116 × 38 × 61 毫米的蓝色相机机身，竖直棱边倒圆角。加上银色顶板和黑色握把，每个部件单独命名。
+npm 会把 `dsh-sculta-studio-<版本号>.tgz` 下载到当前目录。在桌面版打开「插件 → 添加插件」，填入该文件的绝对路径，确认安装并启用 **DSH Sculta Studio**。
 
-> 在正面加一个黑色镜筒，配橙色装饰环和深蓝色镜片。顶部加取景器和红色快门按钮。保持机身尺寸不变。
+也可以跳过下载，在「添加插件」中直接输入 `dsh-sculta-studio@latest`。如果 npm 尚未提供该版本，可[从源码构建](#从源码构建)安装包。
 
-点「重置视角」可以让整台相机回到画面中央。如果同一会话里有多个模型，在下一条消息里指明要修改的模型名。
+### 用桌面版命令直接安装
+
+在 macOS 的「DeepSeek Harness」菜单或 Windows 的「应用」菜单中选择「管理 dsh 命令… → 安装」。完全退出桌面版，打开新终端并运行：
+
+```sh
+dsh plugin --profile desktop add dsh-sculta-studio@latest
+```
+
+重新启动桌面版，在「插件」中确认 **DSH Sculta Studio** 已启用。这里需要桌面版提供的 `dsh` 命令；独立安装的 npm 版 CLI 不能管理 `desktop` 配置。直接运行 `npm install` 也不会把插件注册到桌面版。
+
+## 工作区
+
+在会话右侧栏打开 **DSH Sculta Studio**。告诉助手要创建或修改的模型、尺寸和单位。每次编辑成功后，预览会自动更新。
+
+| 操作 | 使用方法 |
+| :--- | :--- |
+| 查看模型 | 拖动旋转、滚动缩放。打开「网格」或「线框」检查结构，点「重置视角」查看全貌。 |
+| 检查部件 | 展开「部件」，隐藏遮挡物或聚焦指定部件。 |
+| 管理多个模型 | 点 `+` 新建模型，用标签页切换。在对话中指明要编辑的模型名。 |
+| 保留不同方案 | 在「修订历史」中只读查看旧版本。要从该版本继续编辑，点「创建副本」，原模型保持不变。 |
 
 ## 导出
 
-在要保存的修订上点击「导出」。先选整个模型或单个部件，再选格式，输入相对于工作区的新文件路径，例如 `orbit-35.glb`。
+选中要保存的修订，点「导出」，选择整个模型或单个部件以及文件格式。输入相对于工作区的新文件路径，如 `model.glb`，再点「保存新文件」。插件不会覆盖已有文件。
 
-![Orbit 35 修订 3 的导出面板：范围选择整个模型，格式选择 GLB](https://raw.githubusercontent.com/WeirLabs/dsh-sculta-studio/main/assets/readme/export.webp)
+![导出面板：选择导出范围与文件格式](https://raw.githubusercontent.com/WeirLabs/dsh-sculta-studio/main/assets/readme/export.webp)
 
 | 用途 | 格式 | 说明 |
 | :--- | :--- | :--- |
@@ -49,7 +57,7 @@
 | 交换网格模型 | OBJ / FBX | OBJ 只导出几何体，不附带 MTL 文件；静态 FBX 需要 Blender |
 | 分享图片 | SVG / PNG | 分别用于矢量图纸和渲染图 |
 
-**隐藏部件不等于排除导出。** 侧栏里的显隐和视角设置不影响导出结果。如果只需要镜片，请在「范围」中指定该部件。插件不会覆盖已有文件。
+**导出整个模型时，隐藏的部件也会包含在内。** 要单独导出一个部件，请在「范围」中选择它。预览视角不影响导出结果。
 
 导出**静态 FBX** 前，在「插件 → DSH Sculta Studio」中输入本机可信 Blender 可执行文件的绝对路径并完成检测。重新打开导出面板，确认允许本次运行 Blender。其他格式不需要 Blender。
 
@@ -57,9 +65,15 @@
 
 插件默认安装 [Sculta](https://github.com/wrong-nebula/sculta) `0.4.7`。安装后，本地几何运算可以离线进行；检查 npm 更新或安装其他版本需要联网。在「Sculta 引擎」中切换默认版本时，已有模型继续使用原来的引擎。
 
+## 作品展示
+
+| Orbit 35 · 机身与镜筒 | Orbit 35 · 完整装配 |
+| :--- | :--- |
+| ![相机机身与镜筒的侧栏预览](https://raw.githubusercontent.com/WeirLabs/dsh-sculta-studio/main/assets/readme/revision-2.webp) | ![完整相机的侧栏预览](https://raw.githubusercontent.com/WeirLabs/dsh-sculta-studio/main/assets/readme/revision-3.webp) |
+
 ## 从源码构建
 
-准备好 Node.js 22 或更高版本和 pnpm。要构建某个 npm 发布版本，请在 [WeirLabs/dsh-sculta-studio](https://github.com/WeirLabs/dsh-sculta-studio) 中切换到对应的 `v<版本号>` 标签，然后在仓库根目录执行：
+准备好 Node.js 22 或更高版本和 pnpm。在 [源码仓库](https://github.com/WeirLabs/dsh-sculta-studio) 根目录执行以下命令。如需复现已发布版本，请先切换到对应的 `v<版本号>` 标签。
 
 ```sh
 pnpm install --frozen-lockfile
@@ -68,6 +82,8 @@ pnpm build
 pnpm test
 pnpm pack
 ```
+
+构建完成后，在桌面版「插件 → 添加插件」中填入仓库根目录下生成的 `.tgz` 文件的绝对路径。
 
 ## 许可证
 
