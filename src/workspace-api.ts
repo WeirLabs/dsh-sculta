@@ -54,6 +54,11 @@ export const details = z
   })
   .readonly();
 export type Details = z.infer<typeof details>;
+export const exportFields = {
+  format: z.enum(exportFormats),
+  part: z.string().min(1).max(128).optional(),
+  path: z.string().min(1).max(1024),
+};
 export const actions = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("create"), name }),
   z.strictObject({ action: z.literal("rename"), modelId, name }),
@@ -63,9 +68,7 @@ export const actions = z.discriminatedUnion("action", [
     action: z.literal("export"),
     modelId,
     revision,
-    format: z.enum(exportFormats),
-    part: z.string().min(1).max(128).optional(),
-    path: z.string().min(1).max(1024),
+    ...exportFields,
   }),
 ]);
 export type Action = z.infer<typeof actions>;

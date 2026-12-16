@@ -1,5 +1,5 @@
-import { EngineError } from "./engine/index.js";
 import type { Handle, Session } from "./projection.js";
+import { WorkspaceError } from "./workspace-error.js";
 
 // A tool returns before DSH commits its result. Keep the next writer behind
 // that commit, while allowing the execution pipeline to receive the result.
@@ -60,8 +60,8 @@ export class SessionQueue {
 }
 export function expectRevision(actual: number, expected?: number) {
   if (expected !== undefined && expected !== actual)
-    throw new EngineError(
-      "runtime",
+    throw new WorkspaceError(
+      "REVISION_CONFLICT",
       `Stale revision: expected ${expected}, current ${actual}. Refresh before editing.`,
     );
 }

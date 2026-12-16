@@ -3,8 +3,8 @@ import { formats } from "../formats.js";
 
 export { formats };
 
-const name = z.string().trim().min(1).max(128);
-const evaluate = z.strictObject({
+export const commandName = z.string().trim().min(1).max(128);
+export const evaluate = z.strictObject({
   kind: z.literal("eval"),
   code: z.string().max(65536).regex(/\S/),
   unit: z.enum(["m", "cm", "mm", "um", "in", "ft"]).optional(),
@@ -13,7 +13,7 @@ const tx = z
   .strictObject({
     kind: z.literal("tx"),
     action: z.enum(["checkpoint", "rollback", "undo", "reset"]),
-    tag: name.optional(),
+    tag: commandName.optional(),
   })
   .refine(
     ({ action, tag }) => tag === undefined || action === "checkpoint" || action === "rollback",
@@ -23,13 +23,17 @@ const inspect = z
   .strictObject({
     kind: z.literal("inspect"),
     action: z.enum(["spec", "scene", "part", "lint"]),
-    part: name.optional(),
+    part: commandName.optional(),
   })
   .refine(
     ({ action, part }) => (action === "part") === (part !== undefined),
     "Supply a name only for part inspection",
   );
-const output = z.strictObject({ kind: z.literal("export"), format: z.enum(formats), part: name.optional() });
+const output = z.strictObject({
+  kind: z.literal("export"),
+  format: z.enum(formats),
+  part: commandName.optional(),
+});
 export const changeSchema = z.discriminatedUnion("kind", [evaluate, tx]).readonly();
 export const commandSchema = z.discriminatedUnion("kind", [evaluate, tx, inspect, output]).readonly();
 export type Command = z.infer<typeof commandSchema>;

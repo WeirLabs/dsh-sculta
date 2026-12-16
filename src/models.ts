@@ -3,6 +3,7 @@ import { type Change, changeSchema } from "./engine/index.js";
 import { EngineError } from "./engine/protocol.js";
 import { compatible } from "./versions/registry.js";
 import { fileRecord, modelId, modelView, name, revision } from "./workspace-api.js";
+import { WorkspaceError } from "./workspace-error.js";
 
 const changeRecord = z
   .object({
@@ -57,13 +58,21 @@ export function blank(
 }
 export function findModel(models: readonly Model[], id: string): Model {
   const model = models.find((m) => m.view.modelId === id);
-  if (!model) throw new EngineError("runtime", "Model unavailable. Refresh sculta_models list.");
+  if (!model)
+    throw new WorkspaceError(
+      "MODEL_NOT_FOUND",
+      "modelId does not identify an existing model in this session.",
+    );
   return model;
 }
 export function snapshot(model: Model, at: number) {
   if (at === 0) return model.seed;
   const record = model.records[at - 1];
-  if (!record || record.revision !== at) throw new EngineError("runtime", "Scene revision unavailable");
+  if (!record || record.revision !== at)
+    throw new WorkspaceError(
+      "REVISION_NOT_FOUND",
+      `Scene revision ${at} unavailable; current ${model.view.revision}.`,
+    );
   const prefix = model.records.slice(0, at);
   const reset = prefix.findLastIndex((r) => r.change.kind === "tx" && r.change.action === "reset");
   const history = [...(reset < 0 ? model.seed.history : []), ...prefix.slice(reset + 1).map((r) => r.change)];
@@ -108,7 +117,7 @@ export function mutate(models: readonly Model[], event: Mutation): readonly Mode
   const current = models.find((m) => m.view.modelId === id);
   const without = models.filter((m) => m.view.modelId !== id);
   if ("name" in event && without.some((m) => m.view.name === event.name))
-    throw new EngineError("runtime", "This model name is already used.");
+    throw new WorkspaceError("NAME_TAKEN", "This model name is already used.");
   const replace = (value: Model) =>
     current ? models.map((m) => (m === current ? value : m)) : [...models, value];
   switch (event.kind) {
@@ -125,8 +134,13 @@ export function mutate(models: readonly Model[], event: Mutation): readonly Mode
     }
     case "delete": {
       const { view } = findModel(models, id);
-      if (view.name !== event.name || view.revision !== event.revision)
-        throw new EngineError("runtime", "This model has changed. Confirm deletion again.");
+      if (view.revision !== event.revision)
+        throw new WorkspaceError(
+          "REVISION_CONFLICT",
+          `Stale revision: expected ${event.revision}, current ${view.revision}. Confirm deletion again.`,
+        );
+      if (view.name !== event.name)
+        throw new WorkspaceError("MODEL_CHANGED", "The model name has changed. Confirm deletion again.");
       return without;
     }
     case "export": {

@@ -5,6 +5,7 @@ import type { Handle, Session } from "./projection.js";
 import { SessionQueue } from "./queue.js";
 import type { Versions } from "./versions/index.js";
 import type { BlenderInput, BlenderStatus, Details } from "./workspace-api.js";
+import { WorkspaceError } from "./workspace-error.js";
 
 export interface Converter {
   settings(input: BlenderInput, signal: AbortSignal): Promise<BlenderStatus>;
@@ -89,8 +90,23 @@ export class Scenes extends SessionQueue {
             ? blank(defaultId)
             : undefined;
     if (!model)
-      throw new EngineError("runtime", "Specify modelId from sculta_models list, or create a model first.");
+      throw new WorkspaceError(
+        "MODEL_REQUIRED",
+        "Specify modelId from sculta_models list, or create a model first.",
+      );
     return { model, revision: at ?? model.view.revision };
+  }
+  async spec(signal: AbortSignal) {
+    return this.withVersion(undefined, signal, async (entry, version) => {
+      const { summary } = await run(
+        entry,
+        { history: [], command: { kind: "inspect", action: "spec" } },
+        signal,
+      );
+      signal.throwIfAborted();
+      if (!summary.trim()) throw new EngineError("runtime", "Sculta language reference unavailable");
+      return { version, summary };
+    });
   }
   async usingEngine<T>(
     target: Target,
@@ -99,8 +115,15 @@ export class Scenes extends SessionQueue {
   ) {
     const { model, revision } = target;
     const pin = revision === model.view.revision ? model.view.version : snapshot(model, revision).version;
+    return this.withVersion(pin ?? undefined, signal, operation);
+  }
+  private async withVersion<T>(
+    pin: string | undefined,
+    signal: AbortSignal,
+    operation: (entry: string, version: string) => Promise<T>,
+  ) {
     const lease = randomUUID();
-    const { entry, version } = await this.versions.resolve(pin ?? undefined);
+    const { entry, version } = await this.versions.resolve(pin);
     signal.throwIfAborted();
     this.versions.pin(lease, version);
     try {

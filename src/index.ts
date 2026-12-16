@@ -25,6 +25,7 @@ export const inject = [
   "commands",
 ];
 interface Host extends ToolContext, CommandContext {
+  on: ToolContext["on"] & ((name: "session/created", fn: (session: Session) => void) => unknown);
   get(key: "approval"): ReturnType<ToolContext["get"]>;
   get(key: "subprocess"): BlenderContext["subprocess"];
   readonly sessions: { get(id: string): Session | undefined; list(): readonly Session[] };
@@ -47,7 +48,6 @@ interface Host extends ToolContext, CommandContext {
   };
   provide(name: "sculta", value: ScultaRemote): () => void;
   effect(start: () => () => void): unknown;
-  on(name: "session/created" | "session/disposed", fn: (session: Session) => void): unknown;
 }
 
 class ScultaRemote {

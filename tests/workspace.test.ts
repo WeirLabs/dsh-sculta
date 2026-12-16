@@ -1,85 +1,9 @@
-import { randomUUID } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { expect, it, onTestFinished, vi } from "vitest";
-import { probe } from "../src/engine/index.js";
+import { expect, it } from "vitest";
 import { findModel, snapshot } from "../src/models.js";
-import { Operations } from "../src/operations.js";
 import { projection } from "../src/projection.js";
-import { pages, Scenes } from "../src/scenes.js";
-import { registerTools, type Tool, type ToolContext } from "../src/tools.js";
-import { Versions } from "../src/versions/index.js";
-import { type Action, actionResult } from "../src/workspace-api.js";
+import { pages } from "../src/scenes.js";
+import { session, setup, signal } from "./tool-session.js";
 
-const signal = new AbortController().signal;
-const session = { id: "test-workspace" };
-async function setup() {
-  const dir = await mkdtemp(join(tmpdir(), "multimodel-"));
-  const versions = new Versions(dir, probe);
-  let state = projection.init();
-  const scenes = new Scenes(versions, { stateOf: () => state });
-  const tools = new Map<string, Tool>();
-  const publish = vi.fn<ToolContext["fs"]["writeBytes"]>().mockResolvedValue({ operation: "create" });
-  const ctx: ToolContext = {
-    tools: {
-      register(t) {
-        tools.set(t.name, t);
-        return () => tools.delete(t.name);
-      },
-    },
-    get: () => undefined,
-    fs: {
-      resolve: async (path) => ({ targetKey: path, displayPath: path }),
-      lstat: async () => undefined,
-      contains: () => true,
-      writeBytes: publish,
-    },
-    sandboxPolicy: { resolve: () => ({ mode: "workspace-write", workspaceRoot: dir }) },
-  };
-  registerTools(ctx, scenes);
-  onTestFinished(async () => {
-    scenes.close(session);
-    scenes.dispose();
-    await rm(dir, { recursive: true, force: true });
-  });
-  const send = (type: string, data: unknown) => {
-    state = projection.apply(state, { type, data });
-    scenes.sync(session);
-  };
-  const call = async (key: string, input: unknown) => {
-    const name = `sculta_${key}`;
-    const def = tools.get(name);
-    if (!def) throw new ReferenceError(name);
-    const callId = randomUUID();
-    send("tool/call", { callId, name, arguments: JSON.stringify(input) });
-    const message = { toolCallId: callId };
-    try {
-      const result = await def.execute(input, { agent: { session }, callId, signal });
-      send("tool/result", { message, meta: def.output.presentationMeta?.(input, result) });
-      return result;
-    } catch (error) {
-      send("tool/result", { message: { ...message, isError: true } });
-      throw error;
-    }
-  };
-  let count = 0;
-  const panel = async (action: Action) =>
-    scenes.schedule(session, { signal }, async (joined) => {
-      const id = `cmd-12345678-${++count}`;
-      send("command/run", { commandId: id, name: "sculta-workspace", source: { kind: "user" } });
-      const { response, event } = await new Operations(ctx, scenes).perform(
-        { session, signal: joined },
-        action,
-      );
-      send("command/done", { commandId: id, kind: "success", text: JSON.stringify({ workspace: 1, event }) });
-      return response.modelId;
-    });
-  const create = async (name: string) =>
-    actionResult.parse(await call("models", { action: "create", name })).modelId;
-  const model = (id: string) => findModel(state.models, id);
-  return { call, create, model, panel, scenes, send, publish, versions, state: () => state };
-}
 const shape = { code: "base=box(4,2,1)", unit: "mm" };
 it("keeps two named parts and checkpoint tags independent across model resets", async () => {
   const { call, create, model } = await setup();

@@ -46,6 +46,7 @@ async function setup(state: Scene) {
   });
   const tools = new Map<string, Tool>();
   const context: ToolContext = {
+    on: vi.fn(),
     tools: {
       register(tool) {
         tools.set(tool.name, tool);

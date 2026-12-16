@@ -2,6 +2,7 @@ import { z } from "zod";
 import { commandEnd, commandStart } from "./commands.js";
 import { EngineError } from "./engine/protocol.js";
 import { defaultId, eventSchema, legacy, type Model, type Mutation, modelSchema, mutate } from "./models.js";
+import { queries } from "./tool-schema.js";
 import { modelId, projectionKey, workspaceView } from "./workspace-api.js";
 
 export interface Session {
@@ -14,7 +15,7 @@ interface Event {
   readonly type: string;
   readonly data: unknown;
 }
-const toolNames = z.enum(["sculta_eval", "sculta_tx", "sculta_export", "sculta_models"]);
+const toolNames = z.enum(["sculta_eval", "sculta_tx", "sculta_export", "sculta_models", "sculta_create"]);
 const call = z.object({ callId: z.string(), name: toolNames, arguments: z.string().optional() });
 const result = z.object({
   message: z.object({
@@ -55,6 +56,7 @@ function eventFor(source: z.infer<typeof waiting>["source"], meta: unknown): Mut
     return { kind: "edit", modelId: defaultId, record: old.data.sculta };
   }
   const { event } = parsed.data;
+  if (source === "sculta_create") return event.kind === "create" ? event : undefined;
   switch (event.kind) {
     case "edit":
       return source === `sculta_${event.record.change.kind}` ? event : undefined;
@@ -118,12 +120,17 @@ function fold(state: Scene, event: Event): Scene {
     if (!incoming.success) return state;
     const { callId: id, name: source } = incoming.data;
     const args = z
-      .object({ modelId: modelId.optional(), action: z.string().optional() })
-      .safeParse(decode(incoming.data.arguments));
-    if (source === "sculta_models" && ["list", "history", "exports"].includes(args.data?.action ?? ""))
-      return state;
-    const target =
-      args.data?.modelId ?? (state.models.length === 1 ? state.models[0]?.view.modelId : null) ?? null;
+      .object({ modelId: z.unknown().optional(), action: z.unknown().optional() })
+      .safeParse(decode(incoming.data.arguments)).data;
+    if (source === "sculta_models" && queries.safeParse(args?.action).success) return state;
+    const creating = source === "sculta_create" || (source === "sculta_models" && args?.action === "create");
+    const target = creating
+      ? null
+      : args?.modelId !== undefined
+        ? (modelId.safeParse(args.modelId).data ?? null)
+        : state.models.length === 1
+          ? (state.models[0]?.view.modelId ?? null)
+          : null;
     return project(state, [...state.pending, { id, source, target }]);
   }
   if (!state.pending.length) return state;
@@ -156,7 +163,7 @@ function fold(state: Scene, event: Event): Scene {
 }
 export const projection = {
   key: projectionKey,
-  stateVersion: 5,
+  stateVersion: 6,
   stateSchema,
   init: (): Scene => ({
     models: [],

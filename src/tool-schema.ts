@@ -1,4 +1,8 @@
-import { exportFormats } from "./formats.js";
+import { z } from "zod";
+import { type Command, commandName, evaluate } from "./engine/protocol.js";
+import type { VersionRequest } from "./versions/index.js";
+import { compatible } from "./versions/registry.js";
+import { type Action, exportFields, modelId, name, revision } from "./workspace-api.js";
 
 const string = { type: "string" } as const;
 const integer = { type: "integer" } as const;
@@ -6,11 +10,96 @@ const list = { type: "array", items: string } as const;
 function object(properties: Readonly<Record<string, unknown>>, required: readonly string[] = []) {
   return { type: "object", properties, required, additionalProperties: false } as const;
 }
-const target = {
-  modelId: { ...string, description: "Required with multiple models. Use sculta_models list." },
+const page = { modelId: modelId.optional(), offset: revision.optional() };
+const read = { modelId: modelId.optional(), revision: revision.optional() };
+const change = { modelId: modelId.optional(), expectedRevision: revision.optional() };
+const tagged = { tag: commandName.optional(), ...change };
+const exact = { version: compatible };
+const optional = { version: compatible.optional() };
+type Rules<T extends string> = Record<T, z.ZodObject>;
+export const queries = z.enum(["list", "history", "exports"]);
+export const groups = {
+  models: {
+    list: z.strictObject(page),
+    create: z.strictObject({ name }),
+    rename: z.strictObject({ modelId, name }),
+    duplicate: z.strictObject({ modelId, name, revision }),
+    delete: z.strictObject({ modelId, name, revision }),
+    history: z.strictObject(page),
+    exports: z.strictObject(page),
+  } satisfies Rules<Exclude<Action["action"], "export"> | z.infer<typeof queries>>,
+  inspect: {
+    spec: z.strictObject(read),
+    scene: z.strictObject(read),
+    part: z.strictObject({ part: commandName, ...read }),
+    lint: z.strictObject(read),
+  } satisfies Rules<Extract<Command, { kind: "inspect" }>["action"]>,
+  tx: {
+    checkpoint: z.strictObject(tagged),
+    rollback: z.strictObject(tagged),
+    undo: z.strictObject(change),
+    reset: z.strictObject(change),
+  } satisfies Rules<Extract<Command, { kind: "tx" }>["action"]>,
+  versions: {
+    list: z.strictObject(optional),
+    check: z.strictObject(optional),
+    install: z.strictObject(exact),
+    update: z.strictObject(optional),
+    switch: z.strictObject(exact),
+    remove: z.strictObject(exact),
+  } satisfies Rules<VersionRequest["action"]>,
 };
-const read = { ...target, revision: { ...integer, description: "Omit for latest." } };
-const change = { ...target, expectedRevision: integer };
+export const fixed = {
+  spec: z.strictObject({}),
+  list: z.strictObject({}),
+  create: z.strictObject({ name }),
+  eval: z.strictObject({ code: evaluate.shape.code, unit: evaluate.shape.unit, ...change }),
+  export: z.strictObject({ ...exportFields, part: commandName.optional(), ...read }),
+};
+
+// The provider may discard root unions. Project the per-action rules as short signatures.
+const fields: Record<string, object> = {
+  modelId: {
+    ...string,
+    description: "Existing ID; required for multiple models when targeting one.",
+  },
+  revision: { ...integer, description: "0 means initial; omit for latest when optional." },
+  expectedRevision: { ...integer, description: "Optional edit precondition; 0 is enforced." },
+  offset: { ...integer, description: "Nonnegative offset, 20 per page." },
+  name: { ...string, description: "Unique name (1-80 chars), or current name to confirm deletion." },
+  part: {
+    ...string,
+    description: "Nonempty part name. Omit on export for all parts, including hidden ones.",
+  },
+  tag: { ...string, description: "Nonempty checkpoint name." },
+  code: { ...string, description: "Sculta-Pipe, max 65536 characters." },
+  unit: { ...string, enum: evaluate.shape.unit.unwrap().options },
+  format: { ...string, enum: exportFields.format.options },
+  path: { ...string, description: "New workspace-relative path with matching extension." },
+  version: { ...string, description: "Exact stable 0.4.x (>=0.4.6); omit for list/check or latest update." },
+};
+function project(rules: Record<string, z.ZodObject>, multi: boolean) {
+  const properties: Record<string, object> & { action?: object } = {};
+  const required: string[] = multi ? ["action"] : [];
+  const signatures = Object.entries(rules).map(([action, rule]) => {
+    const args = Object.entries(rule.shape).map(([key, field]) => {
+      const attr = fields[key];
+      if (!attr) throw new Error(`Missing tool field ${key}`);
+      properties[key] = attr;
+      const optional = field instanceof z.ZodOptional;
+      if (!multi && !optional) required.push(key);
+      return key + (optional ? "?" : "");
+    });
+    return `${action}(${args.join(",")})`;
+  });
+  if (multi)
+    properties.action = {
+      ...string,
+      enum: Object.keys(rules),
+      description: `Only pass listed fields; ? = optional. ${signatures.join(" ")}`,
+    };
+  return object(properties, required);
+}
 const model = object({
   modelId: string,
   name: string,
@@ -29,53 +118,20 @@ const file = object({
   bytes: integer,
 });
 export const inputs = {
-  models: object(
-    {
-      ...read,
-      action: { ...string, enum: ["list", "create", "rename", "duplicate", "delete", "history", "exports"] },
-      name: { ...string, description: "New name, or current name to confirm deletion." },
-      offset: { ...integer, description: "Page offset for list, history or exports (20 per page)." },
-    },
-    ["action"],
-  ),
-  eval: object(
-    {
-      ...change,
-      code: { ...string, description: "Sculta-Pipe, max 65536 characters." },
-      unit: { ...string, enum: ["m", "cm", "mm", "um", "in", "ft"] },
-    },
-    ["code"],
-  ),
-  inspect: object(
-    {
-      ...read,
-      action: { ...string, enum: ["spec", "scene", "part", "lint"] },
-      part: { ...string, description: "For part inspection only." },
-    },
-    ["action"],
-  ),
-  tx: object(
-    { ...change, action: { ...string, enum: ["checkpoint", "rollback", "undo", "reset"] }, tag: string },
-    ["action"],
-  ),
-  export: object(
-    {
-      ...read,
-      path: { ...string, description: "New workspace-relative path with matching extension." },
-      format: { ...string, enum: exportFormats },
-      part: { ...string, description: "Omit to include all parts, even hidden ones." },
-    },
-    ["path", "format"],
-  ),
-  versions: object(
-    {
-      action: { ...string, enum: ["list", "check", "install", "update", "switch", "remove"] },
-      version: string,
-    },
-    ["action"],
-  ),
-};
+  spec: project({ spec: fixed.spec }, false),
+  list: project({ list: fixed.list }, false),
+  create: project({ create: fixed.create }, false),
+  models: project(groups.models, true),
+  inspect: project(groups.inspect, true),
+  tx: project(groups.tx, true),
+  versions: project(groups.versions, true),
+  eval: project({ eval: fixed.eval }, false),
+  export: project({ export: fixed.export }, false),
+} satisfies Record<keyof typeof groups | keyof typeof fixed, unknown>;
 export const outputs = {
+  spec: object({ version: string, summary: string }, ["version", "summary"]),
+  list: object({ total: integer, models: { type: "array", items: model } }, ["total", "models"]),
+  create: object({ modelId: string, revision: integer }, ["modelId", "revision"]),
   geometry: object(
     {
       version: string,
@@ -108,15 +164,28 @@ export const outputs = {
   ]),
 };
 export const descriptions = {
+  spec: "Read default Sculta-Pipe syntax. No model needed.",
+  list: "List the first 20 session models and IDs. Continue with sculta_models list, offset 20.",
+  create: "Create a separate empty model. Reuse its returned modelId for all its parts.",
   models:
-    "Manage independent 3D models in this session. Create a separate model for a new work, reuse its modelId for all its parts. Duplicate requires a revision. Delete requires name, revision and approval.",
-  eval: "Build or edit a 3D model with strict Sculta-Pipe. Use sculta_inspect spec for syntax. Successful edits update the sidebar preview.",
-  inspect: "Query Sculta syntax, scene, part or lint for the specified model and revision without editing.",
+    "Manage session models, history and exports. Delete requires approval. For a new work prefer sculta_create.",
+  eval: "Build with strict Sculta-Pipe (see sculta_spec). Omit modelId in a new workspace or use the ID from sculta_create.",
+  inspect: "Read syntax or geometry for a model and revision. For default syntax use sculta_spec.",
   tx: "Checkpoint, roll back, undo or reset one model. Reset clears its current parts and releases its engine.",
   export:
     "Save the selected model revision or a part without overwriting. SVG and PNG are images. Static FBX needs configured local Blender and approval.",
   versions:
     "List or check Sculta engines, or request a change with separate approval. Switching affects new models only.",
 };
-export const operations = ["eval", "inspect", "tx", "export", "versions", "models"] as const;
+export const operations = [
+  "spec",
+  "list",
+  "create",
+  "eval",
+  "inspect",
+  "tx",
+  "export",
+  "versions",
+  "models",
+] as const;
 export type Operation = (typeof operations)[number];
