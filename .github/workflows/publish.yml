@@ -1,0 +1,113 @@
+name: CI and npm publish
+
+# npm Trusted Publisher: WeirLabs/dsh-sculta-studio, publish.yml, environment npm.
+# Enable direct npm publish. Restrict the GitHub environment to release tags.
+# Release with `npm version patch`, then push main and the new vX.Y.Z tag together.
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.event_name != 'push' || !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: '11.28.5'
+      - run: pnpm install --frozen-lockfile
+
+      - name: Check release tag against package.json
+        if: github.ref_type == 'tag'
+        run: |
+          node --input-type=module <<'NODE'
+          import semver from 'semver';
+          import pkg from './package.json' with { type: 'json' };
+          const version = semver.valid(pkg.version);
+          if (!version || version !== pkg.version || process.env.GITHUB_REF_NAME !== `v${version}`) {
+            throw new Error(`Expected v${pkg.version} exactly (canonical SemVer without build metadata)`);
+          }
+          NODE
+
+      - run: pnpm check
+      - run: pnpm build
+      - run: pnpm test
+      - name: Pack and verify the distributable
+        run: |
+          pnpm pack --out "$RUNNER_TEMP/package.tgz"
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { execFileSync } from 'node:child_process';
+          import pkg from './package.json' with { type: 'json' };
+          const archive = `${process.env.RUNNER_TEMP}/package.tgz`;
+          const tar = (...args) => execFileSync('tar', args, { encoding: 'utf8' });
+          const manifest = JSON.parse(tar('-xOzf', archive, 'package/package.json'));
+          assert.equal(manifest.name, 'dsh-sculta-studio');
+          assert.equal(manifest.version, pkg.version);
+          if (process.env.GITHUB_REF_TYPE === 'tag') {
+            assert.equal(`v${manifest.version}`, process.env.GITHUB_REF_NAME, 'Packed version differs from tag');
+          }
+          assert.ok(manifest.dependencies['sculta-3d'], 'Missing external Sculta engine');
+          assert.equal(manifest.dependencies['sculta-3d'], pkg.dependencies['sculta-3d']);
+          const files = tar('-tzf', archive).trim().split('\n');
+          const expected = [
+            'package.json', 'LICENSE', 'README.md', 'README.zh-CN.md', 'cordis.patch.yml',
+            'icon.svg', 'locale/en.json', 'locale/zh.json', 'dist/index.js', 'dist/client.js',
+            'dist/worker.js', 'dist/convert.py', 'dist/notices.txt',
+          ];
+          assert.deepEqual(files.sort(), expected.map(file => `package/${file}`).sort());
+          NODE
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.ref_type == 'tag'
+        with:
+          name: npm-package
+          path: ${{ runner.temp }}/package.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: verify
+    if: >-
+      github.repository == 'WeirLabs/dsh-sculta-studio' &&
+      github.event_name == 'push' && github.ref_type == 'tag' && github.event.created
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: npm-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      # Do not check out the repository or run project scripts with publish permissions.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-package
+          digest-mismatch: error
+      - name: Publish the verified archive via OIDC
+        shell: bash
+        run: |
+          flags=()
+          # Leave the stable tag implicit so npm rejects downgrades of latest.
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags=(--tag next); fi
+          npm publish ./package.tgz --registry=https://registry.npmjs.org/ \
+            --access public --provenance --ignore-scripts "${flags[@]}"
