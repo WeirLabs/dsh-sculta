@@ -17,7 +17,12 @@ export interface OutputExecution {
   readonly signal: AbortSignal;
 }
 type Source = Pick<OutputExecution, "host" | "signal"> & { readonly session: Session };
-type ExportFile = { readonly path: string; readonly format: string; readonly bytes: Uint8Array };
+type ExportFile = {
+  readonly path: string;
+  readonly format: string;
+  readonly bytes: Uint8Array;
+  readonly expectedTarget?: string;
+};
 
 export interface OutputContext {
   readonly sandboxPolicy: { resolve(request: { readonly session: Session }): Policy };
@@ -88,15 +93,27 @@ export async function writeExport(
 }
 
 export async function publishExport(ctx: OutputContext, source: Source, file: ExportFile): Promise<string> {
+  if (!file.bytes.byteLength || file.bytes.byteLength > maxExportBytes) {
+    throw new ExportError("EXPORT_SIZE", "Export must be nonempty and at most 32 MiB.");
+  }
+  return destinationCheck(ctx, source, file);
+}
+
+// A read-only preflight and final publication both resolve the current policy and path.
+export function preflight(ctx: OutputContext, source: Source, file: Pick<ExportFile, "path" | "format">) {
+  return destinationCheck(ctx, source, { path: file.path, format: file.format });
+}
+async function destinationCheck(
+  ctx: OutputContext,
+  source: Source,
+  file: Omit<ExportFile, "bytes"> & { readonly bytes?: Uint8Array },
+): Promise<string> {
   const { session, signal } = source;
   signal.throwIfAborted();
   if (!session.id || source.host !== undefined) {
     throw new ExportError("EXPORT_DENIED", "Export requires a local DSH session.");
   }
   const { bytes } = file;
-  if (!bytes.byteLength || bytes.byteLength > maxExportBytes) {
-    throw new ExportError("EXPORT_SIZE", "Export must be nonempty and at most 32 MiB.");
-  }
   const parsed = destination.safeParse(file);
   if (!parsed.success) {
     throw new ExportError(
@@ -135,6 +152,9 @@ export async function publishExport(ctx: OutputContext, source: Source, file: Ex
       throw new ExportError("EXPORT_PATH", "Export must remain inside the session workspace.");
     }
     signal.throwIfAborted();
+    if (!bytes) return target.targetKey;
+    if (file.expectedTarget !== undefined && file.expectedTarget !== target.targetKey)
+      throw new ExportError("EXPORT_DENIED", "The approved destination changed. Review again.");
     await fs.writeBytes(target, bytes, { kind: "createIfAbsent" }, signal, policy);
     return path;
   } catch (error) {

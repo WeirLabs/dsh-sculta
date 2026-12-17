@@ -82,6 +82,13 @@ export const styles = `
 .sculta-form {box-sizing:border-box;margin:0;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;padding:12px;background:var(--dsw-alias-bg-base);display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 .sculta-form label {display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
 .sculta-note {color:var(--dsw-alias-label-secondary)}
+.sculta-blend-parts {display:grid;grid-template-columns:minmax(0,1fr);gap:6px;font-variant-numeric:tabular-nums}
+.sculta-blend-part {display:grid;grid-template-columns:minmax(0,1fr);gap:3px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);padding:8px 10px;border-radius:10px}
+.sculta-blend-part code,.sculta-target {white-space:pre-wrap;overflow-wrap:anywhere}
+.sculta-blend-part label,.sculta-choice input {cursor:pointer}
+.sculta-blend-part:has(input:checked) {border-color:var(--dsw-alias-brand-primary)}
+.sculta-choice {display:flex;gap:6px;align-items:center;min-height:24px;font-weight:500}
+.sculta-choice input {width:16px;height:16px;flex-shrink:0;margin:0}
 .sculta-list {max-height:30vh;overflow:auto;scrollbar-width:thin}
 .sculta-fold summary {cursor:pointer;font-weight:500;padding:8px 0;border-block:1px solid var(--dsw-alias-border-l1)}
 .sculta-fold .sculta-row,.sculta-file {padding:5px 0;border-bottom:1px solid var(--dsw-alias-border-l1)}

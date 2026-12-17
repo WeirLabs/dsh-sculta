@@ -9,6 +9,7 @@ export type Feedback = {
   readonly error?: string;
   readonly notice?: string;
   readonly running?: string;
+  readonly blend?: Details["exports"][number]["blend"];
 };
 export function selected(models: readonly ModelView[], previous: Selection, result?: Feedback) {
   const model =

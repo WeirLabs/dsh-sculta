@@ -1,5 +1,6 @@
 import * as React from "react";
 import type { Action, WorkspaceView } from "../workspace-api.js";
+import { BlendReceipt } from "./blend-parts.js";
 import { Records } from "./details.js";
 import { Lifecycle, type Prompt } from "./lifecycle.js";
 import { Preview } from "./preview.js";
@@ -12,14 +13,16 @@ type Props = ClientProps & {
   readonly sessionId: SessionId;
   readonly workspace: WorkspaceView;
   readonly writable: boolean;
+  readonly canReview: boolean;
 };
-export function Workspace({ t, api, sessionId, workspace, writable }: Props) {
+export function Workspace({ t, api, sessionId, workspace, writable, canReview }: Props) {
   const { models } = workspace;
   const [selection, select] = React.useState<Selection>({ id: "", index: 0 });
   const [result, report] = React.useState<Feedback>();
   const { model, view, history, index, feedback } = selected(models, selection, result);
   const [dialog, show] = React.useState<Prompt>();
   const { error, notice } = feedback ?? {};
+  const [form, renew] = React.useReducer((n) => n + 1, 0);
   const running = result?.running;
   const job = React.useRef<AbortController | null>(null);
   React.useLayoutEffect(() => () => job.current?.abort(), []);
@@ -28,9 +31,11 @@ export function Workspace({ t, api, sessionId, workspace, writable }: Props) {
       select({ id: model?.modelId ?? "", index, ...(history ? { history } : {}) });
       if (dialog?.model && model?.modelId !== dialog.model.modelId) show(undefined);
     }
-  }, [model, index, history, selection, dialog]);
+    if (dialog?.action === "export" && dialog.revision !== view?.revision) show(undefined);
+  }, [model, index, history, selection, dialog, view?.revision]);
   const open = (action: Prompt["action"]) => {
     report(undefined);
+    renew();
     show({ action, model, revision: view?.revision ?? 0 });
   };
   const run = async (input: Action) => {
@@ -54,6 +59,7 @@ export function Workspace({ t, api, sessionId, workspace, writable }: Props) {
           ? {
               ...target,
               notice: `${t("done")} · r${file.revision} · ${file.path} · ${file.bytes.toLocaleString()} B`,
+              blend: file.blend,
             }
           : undefined,
       );
@@ -127,7 +133,9 @@ export function Workspace({ t, api, sessionId, workspace, writable }: Props) {
       )}
       {dialog && writable && (
         <Lifecycle
-          key={dialog.action}
+          key={form}
+          canReview={canReview}
+          clearFeedback={() => report(undefined)}
           dialog={dialog}
           t={t}
           api={api}
@@ -160,6 +168,7 @@ export function Workspace({ t, api, sessionId, workspace, writable }: Props) {
           </button>
         </div>
       )}
+      {feedback?.blend && <BlendReceipt report={feedback.blend} t={t} />}
       {model && view ? (
         <>
           <Preview

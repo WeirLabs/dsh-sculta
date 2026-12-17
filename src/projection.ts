@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { commandEnd, commandStart } from "./commands.js";
+import { commandEnd, commandStart, unconfirmed } from "./commands.js";
 import { EngineError } from "./engine/protocol.js";
 import { defaultId, eventSchema, legacy, type Model, type Mutation, modelSchema, mutate } from "./models.js";
 import { queries } from "./tool-schema.js";
@@ -92,7 +92,7 @@ function project(
       serial++;
     } catch (cause) {
       if (!(cause instanceof EngineError)) throw cause;
-      error = cause.message;
+      error = event.kind === "export" ? unconfirmed : cause.message;
     }
   }
   const target = update?.target;
@@ -134,11 +134,16 @@ function fold(state: Scene, event: Event): Scene {
     return project(state, [...state.pending, { id, source, target }]);
   }
   if (!state.pending.length) return state;
-  if (event.type === "turn/end")
+  if (event.type === "turn/end") {
+    const open = state.pending.filter((p) => p.source === "sculta_export");
     return project(
       state,
       state.pending.filter((p) => p.source === "panel"),
+      open.length
+        ? { target: open.length === 1 ? (open[0]?.target ?? null) : null, error: unconfirmed }
+        : undefined,
     );
+  }
   const done = commandEnd(event);
   const out = event.type === "tool/result" ? result.safeParse(event.data).data : undefined;
   const item = state.pending.find((p) =>
@@ -153,8 +158,10 @@ function fold(state: Scene, event: Event): Scene {
   const error =
     change || item.source === "panel"
       ? null
-      : (text.safeParse(out?.message.content?.[0]).data?.text.slice(0, 512) ??
-        "Sculta: change not committed");
+      : item.source === "sculta_export" && !failure
+        ? unconfirmed
+        : (text.safeParse(out?.message.content?.[0]).data?.text.slice(0, 512) ??
+          "Sculta: change not committed");
   return project(
     state,
     state.pending.filter((p) => p !== item),

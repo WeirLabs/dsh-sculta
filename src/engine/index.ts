@@ -1,4 +1,5 @@
 import { Worker } from "node:worker_threads";
+import { type Plan, planSchema } from "../../packages/sculta-blender-exporter/src/plan.js";
 import {
   EngineError,
   type Job,
@@ -63,4 +64,11 @@ export async function run(
 ): Promise<Result> {
   const { bytes, ...result } = resultSchema.parse(await dispatch({ entry, request }, signal));
   return bytes ? { ...result, bytes } : result;
+}
+export async function blendPlan(
+  entry: string,
+  blend: NonNullable<Job["blend"]>,
+  signal: AbortSignal,
+): Promise<Plan> {
+  return planSchema.parse(await dispatch({ entry, blend }, signal));
 }

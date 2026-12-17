@@ -2,39 +2,34 @@ import { createHash } from "node:crypto";
 import { lstat, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { convert, type Execution } from "../../packages/sculta-blender-exporter/src/managed.js";
+import type { Plan } from "../../packages/sculta-blender-exporter/src/plan.js";
+import { blendPlan } from "../engine/index.js";
 import { EngineError } from "../engine/protocol.js";
+import { baseline } from "../versions/storage.js";
 
 export const blenderInject = ["subprocess"] as const;
 export interface BlenderContext {
   readonly subprocess?:
-    | {
+    | (Execution["service"] & {
         resolveExecutable(
           path: string,
           env?: Readonly<Record<string, string>>,
           signal?: AbortSignal,
         ): Promise<string>;
-        spawn(spec: {
-          readonly argv: readonly string[];
-          readonly cwd: string;
-          readonly signal: AbortSignal;
-          readonly env: NodeJS.ProcessEnv;
-          readonly graceMs: number;
-          readonly stdio: {
-            readonly stdin: "ignore";
-            readonly stdout: { readonly maxBytes: number };
-            readonly stderr: { readonly maxBytes: number };
-          };
-        }): {
-          readonly done: Promise<{ readonly exitCode: number | null }>;
-          readonly collected: { readonly stdout?: { readFrom(offset: number): { readonly text: string } } };
-          terminate(): void;
-          waitForExit(signal?: AbortSignal): Promise<boolean>;
-        };
-      }
+      })
     | undefined;
 }
 
 const script = fileURLToPath(new URL("./convert.py", import.meta.url));
+const projectScript = fileURLToPath(
+  new URL(
+    import.meta.url.endsWith(".ts")
+      ? "../../packages/sculta-blender-exporter/blender/main.py"
+      : "./blender/main.py",
+    import.meta.url,
+  ),
+);
 const limit = 32 * 1024 * 1024;
 
 function environment(cwd: string) {
@@ -56,11 +51,62 @@ function environment(cwd: string) {
   };
 }
 
+async function detect(probe: Promise<string>, signal: AbortSignal) {
+  try {
+    return await probe;
+  } catch (error) {
+    signal.throwIfAborted();
+    if (error instanceof Error) return undefined;
+    throw error;
+  }
+}
 export class Converter {
   constructor(
     readonly root: string,
     readonly service: NonNullable<BlenderContext["subprocess"]>,
   ) {}
+
+  project(executable: string, plan: Plan, signal: AbortSignal) {
+    return convert(
+      plan,
+      { root: this.root, service: this.service, executable, script: projectScript },
+      signal,
+    );
+  }
+
+  async probe(executable: string, signal: AbortSignal) {
+    const mesh = await detect(
+      this.run(executable, undefined, signal).then((result) => result.version),
+      signal,
+    );
+    signal.throwIfAborted();
+    const project = await detect(this.probeProject(executable, signal), signal);
+    const version = mesh ?? project;
+    if (!version)
+      throw new EngineError(
+        "runtime",
+        "Blender failed both FBX and BLEND checks. Check permissions and configure Blender again.",
+      );
+    if (mesh && project && mesh !== project)
+      throw new EngineError("runtime", "Blender version changed during detection. Configure it again.");
+    return { version, fbx: Boolean(mesh), blend: Boolean(project) };
+  }
+
+  private async probeProject(executable: string, signal: AbortSignal) {
+    const plan = await blendPlan(
+      import.meta.resolve("sculta-3d"),
+      {
+        version: baseline,
+        history: [{ kind: "eval", code: "plate = box(4,2,0.4) | cut(cyl(0.5,1))" }],
+      },
+      signal,
+    );
+    if (plan.parts[0]?.modifiers[0]?.op !== "cut")
+      throw new EngineError("runtime", "Missing Blender Boolean probe.");
+    const result = await this.project(executable, plan, signal);
+    if (result.deviations.length) throw new EngineError("runtime", "Blender Boolean verification failed.");
+    return result.version;
+  }
 
   async run(path: string, glb: Uint8Array | undefined, signal: AbortSignal) {
     signal.throwIfAborted();

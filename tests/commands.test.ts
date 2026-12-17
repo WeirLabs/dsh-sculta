@@ -63,3 +63,33 @@ it.each(["agent", "signal", "text", "replay"])(
     expect(operation).toHaveBeenCalledTimes(variant === "replay" ? 1 : 0);
   },
 );
+
+it.each(["throw", "reject", "alter"])(
+  "reports an uncertain commit when the host can %s after publication",
+  async (mode) => {
+    const agent = { session: { id: "export" } };
+    const publish = vi.fn(async () => receipt);
+    let command: Definition | undefined;
+    const dispatch = registerCommands({
+      agents: { get: () => agent },
+      commands: {
+        register(definition) {
+          command = definition;
+          return () => {
+            command = undefined;
+          };
+        },
+        find: () => command,
+        async execute(...[target, , attachments, signal]) {
+          if (!command) return;
+          await command.handler({ agent: target, attachments, signal, rawInput: "" });
+          if (mode === "throw") throw new TypeError("/private/service.log");
+          return { result: { kind: mode === "reject" ? "error" : "success", text: "{}" } };
+        },
+      },
+    });
+    const done = dispatch(agent.session.id, new AbortController().signal, publish);
+    await expect(done).rejects.toThrow(/^SCULTA_UNCONFIRMED:/);
+    expect(publish).toHaveBeenCalledOnce();
+  },
+);

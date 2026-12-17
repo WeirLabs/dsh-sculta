@@ -58,6 +58,7 @@ const corrections = new Map([
   ["unit", "m, cm, mm, um, in or ft"],
   ["format", "supported file format"],
   ["path", "new relative file path"],
+  ["allowBake", "BLEND only; unique part IDs from this selection's loss report"],
 ]);
 
 function nextStep(

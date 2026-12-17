@@ -15,11 +15,11 @@ import { type Action, actionResult } from "../src/workspace-api.js";
 
 export const signal = new AbortController().signal;
 export const session = { id: "test-workspace" };
-export async function setup(initial = projection.init()) {
+export async function setup(initial = projection.init(), blender?: import("../src/scenes.js").Converter) {
   const dir = await mkdtemp(join(tmpdir(), "multimodel-"));
   const versions = new Versions(dir, probe);
   let state = initial;
-  const scenes = new Scenes(versions, { stateOf: () => state });
+  const scenes = new Scenes(versions, { stateOf: () => state }, blender);
   const tools = new Map<string, Tool>();
   const publish = vi.fn<ToolContext["fs"]["writeBytes"]>().mockResolvedValue({ operation: "create" });
   const request = vi.fn(async () => "denied");
@@ -96,6 +96,7 @@ export async function setup(initial = projection.init()) {
     actionResult.parse(await call("models", { action: "create", name })).modelId;
   const model = (id: string) => findModel(state.models, id);
   return {
+    ctx,
     agent,
     call,
     create,

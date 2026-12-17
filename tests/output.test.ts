@@ -51,7 +51,7 @@ describe.each(["tool", "session"])("%s publication", (route) => {
     expect(ctx.fs.writeBytes).not.toHaveBeenCalled();
   });
 
-  it.each(["glb", "obj", "stl", "step", "stp", "3mf", "svg", "png", "fbx"])(
+  it.each(["glb", "obj", "stl", "step", "stp", "3mf", "svg", "png", "fbx", "blend"])(
     "publishes exact %s bytes under the current session policy",
     async (format) => {
       const ctx = fixture();

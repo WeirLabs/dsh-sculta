@@ -4,6 +4,7 @@ import zh from "../../locale/zh.json";
 import { contribution } from "../wire.js";
 import { projectionKey, workspaceView } from "../workspace-api.js";
 import { Blender } from "./blender.js";
+import { FbxReviewContext } from "./fbx.js";
 import type { Copy, Remote, SessionId } from "./remote.js";
 import { Settings } from "./settings.js";
 import { Cube, styles } from "./style.js";
@@ -91,6 +92,8 @@ function Body({ ctx, api, sessionId, useProjection, useAccess }: SlotProps & Ser
   const access = useAccess("sculta/preview");
   const writable = useAccess("sculta/act");
   const details = useAccess("sculta/details");
+  const canReview = useAccess("sculta/blendReview");
+  const canReviewFbx = useAccess("sculta/fbxReview");
   const projection = useProjection(projectionKey);
   const view = workspaceView.safeParse(projection);
   return (
@@ -98,14 +101,19 @@ function Body({ ctx, api, sessionId, useProjection, useAccess }: SlotProps & Ser
       <style>{styles}</style>
       {access && details ? (
         view.success ? (
-          <Workspace
-            key={sessionId}
-            sessionId={sessionId}
-            t={t}
-            api={api}
-            workspace={view.data}
-            writable={writable}
-          />
+          <FbxReviewContext.Provider
+            value={canReviewFbx ? (input, signal) => api.fbxReview(sessionId, input, signal) : undefined}
+          >
+            <Workspace
+              key={sessionId}
+              sessionId={sessionId}
+              t={t}
+              api={api}
+              workspace={view.data}
+              writable={writable}
+              canReview={canReview}
+            />
+          </FbxReviewContext.Provider>
         ) : (
           <div className="sculta-center">{t(projection == null ? "projection" : "mismatch")}</div>
         )

@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Blender, type BlenderContext } from "../src/blender/index.js";
+import { blendPlan } from "../src/engine/index.js";
+import { baseline } from "../src/versions/storage.js";
 
 const signal = new AbortController().signal;
 const input = Buffer.from("glTF");
@@ -54,9 +56,10 @@ async function configured() {
 }
 it("rejects an executable replaced since the probe", async () => {
   await configured();
+  const identity = await blender.identity(signal, "fbx");
   await writeFile(path, "changed");
   const spawn = vi.spyOn(service, "spawn");
-  await expect(blender.convert(input, signal)).rejects.toThrow(/changed/);
+  await expect(blender.convert(input, identity, signal)).rejects.toThrow(/changed/);
   expect(spawn).not.toHaveBeenCalled();
 });
 it("removes persisted configuration on clear", async () => {
@@ -69,6 +72,7 @@ it.each(["exit", "corrupt", "cancel", "timeout", "denied"] as const)(
   "joins and cleans up after %s",
   async (mode) => {
     await configured();
+    const identity = await blender.identity(signal, "fbx");
     const cancel = new AbortController();
     const deadline = new AbortController();
     vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(deadline.signal);
@@ -98,9 +102,108 @@ it.each(["exit", "corrupt", "cancel", "timeout", "denied"] as const)(
       timeout: /timed out/,
       denied: /unavailable/,
     };
-    await expect(blender.convert(input, cancel.signal)).rejects.toThrow(error[mode]);
+    await expect(blender.convert(input, identity, cancel.signal)).rejects.toThrow(error[mode]);
     expect(await readdir(root)).toEqual(["blender", "blender.json"]);
     expect(waitForExit).toHaveBeenCalledTimes(mode === "denied" ? 0 : 1);
     expect(terminate).toHaveBeenCalledTimes(mode === "denied" ? 0 : 1);
   },
 );
+
+it("keeps legacy trust limited to FBX without running a probe", async () => {
+  await configured();
+  const spawn = vi.spyOn(service, "spawn");
+  const status = await blender.settings({ action: "status" }, signal);
+  expect(status).toEqual({ ready: true, fbx: true, blend: false, version: "4.5.6", error: null });
+  await expect(blender.identity(signal)).rejects.toThrow(/BLEND/);
+  expect(spawn).not.toHaveBeenCalled();
+});
+
+function digest(bytes: Uint8Array | string) {
+  return createHash("sha256").update(bytes).digest("hex");
+}
+
+function blendOnly(version = "4.5.6") {
+  return vi.spyOn(service, "spawn").mockImplementation(({ cwd, argv }) => {
+    if (argv.at(-1) === "probe") throw new TypeError(root);
+    const output = Buffer.from(`BLENDER-v405${"0".repeat(24)}ENDB${"0".repeat(20)}`);
+    const report = JSON.stringify({
+      input: argv.at(-1),
+      output: digest(output),
+      version,
+      deviations: [],
+      distances: [0],
+    });
+    return {
+      done: Promise.all([
+        writeFile(join(cwd, "output.blend"), output),
+        writeFile(join(cwd, "result.json"), report),
+      ]).then(() => ({ exitCode: 0 })),
+      collected: { stdout: { readFrom: () => ({ text: `SCULTA_BLEND ${digest(report)}` }) } },
+      terminate: vi.fn(),
+      waitForExit: async () => true,
+    };
+  });
+}
+
+it("preserves BLEND when the static FBX probe is denied", async () => {
+  await writeFile(path, "trusted");
+  const spawn = blendOnly();
+  const status = await blender.settings({ action: "configure", path }, signal);
+  expect(status).toEqual({ ready: true, version: "4.5.6", fbx: false, blend: true, error: null });
+  expect(await blender.settings({ action: "status" }, signal)).toEqual(status);
+  await expect(blender.convert(input, await blender.identity(signal), signal)).rejects.toThrow(/FBX/);
+  expect(spawn).toHaveBeenCalledTimes(2);
+});
+
+it("rejects an old identity after reconfiguring the same executable", async () => {
+  await writeFile(path, "trusted");
+  const spawn = blendOnly();
+  const plan = await blendPlan(
+    import.meta.resolve("sculta-3d"),
+    { version: baseline, history: [{ kind: "eval", code: "a = box(1,1,1)" }] },
+    signal,
+  );
+  await blender.settings({ action: "configure", path }, signal);
+  const identity = await blender.identity(signal);
+  await blender.settings({ action: "clear" }, signal);
+  await blender.settings({ action: "configure", path }, signal);
+  spawn.mockClear();
+  await expect(blender.project(plan, identity, signal)).rejects.toThrow(/changed/);
+  expect(spawn).not.toHaveBeenCalled();
+});
+
+it("rejects a changed version from a verified project receipt", async () => {
+  await writeFile(path, "trusted");
+  const spawn = blendOnly();
+  await blender.settings({ action: "configure", path }, signal);
+  const identity = await blender.identity(signal);
+  spawn.mockRestore();
+  blendOnly("4.5.7");
+  const plan = await blendPlan(
+    import.meta.resolve("sculta-3d"),
+    { version: baseline, history: [{ kind: "eval", code: "a = box(1,1,1)" }] },
+    signal,
+  );
+  await expect(blender.project(plan, identity, signal)).rejects.toThrow(/version changed/);
+  expect(await readdir(root)).toEqual(["blender", "blender.json"]);
+});
+it("blocks a replacement FBX configuration with a fresh generation before spawning", async () => {
+  await configured();
+  const identity = await blender.identity(signal, "fbx");
+  const spawn = vi.spyOn(service, "spawn");
+  await blender.settings({ action: "clear" }, signal);
+  await writeFile(
+    join(root, "blender.json"),
+    JSON.stringify({
+      path,
+      resolved: path,
+      digest: digest("trusted"),
+      version: "4.5.6",
+      fbx: true,
+      blend: false,
+      generation: crypto.randomUUID(),
+    }),
+  );
+  await expect(blender.convert(input, identity, signal)).rejects.toThrow(/changed/);
+  expect(spawn).not.toHaveBeenCalled();
+});

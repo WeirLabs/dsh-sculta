@@ -54,7 +54,9 @@ export const fixed = {
   list: z.strictObject({}),
   create: z.strictObject({ name }),
   eval: z.strictObject({ code: evaluate.shape.code, unit: evaluate.shape.unit, ...change }),
-  export: z.strictObject({ ...exportFields, part: commandName.optional(), ...read }),
+  export: z
+    .strictObject({ ...exportFields, part: commandName.optional(), ...read })
+    .refine((e) => e.allowBake === undefined || e.format === "blend", { path: ["allowBake"] }),
 };
 
 // The provider may discard root unions. Project the per-action rules as short signatures.
@@ -75,6 +77,14 @@ const fields: Record<string, object> = {
   code: { ...string, description: "Sculta-Pipe, max 65536 characters." },
   unit: { ...string, enum: evaluate.shape.unit.unwrap().options },
   format: { ...string, enum: exportFields.format.options },
+  allowBake: {
+    ...list,
+    minItems: 1,
+    maxItems: 256,
+    uniqueItems: true,
+    description:
+      "BLEND only: exact part IDs from a reviewed loss report. Omit for strict editable export. Never grants permission.",
+  },
   path: { ...string, description: "New workspace-relative path with matching extension." },
   version: { ...string, description: "Exact stable 0.4.x (>=0.4.6); omit for list/check or latest update." },
 };
@@ -116,6 +126,24 @@ const file = object({
   path: string,
   format: string,
   bytes: integer,
+  blend: object({
+    schemaVersion: integer,
+    fingerprint: string,
+    engineVersion: string,
+    unit: string,
+    blenderVersion: string,
+    allBaked: { type: "boolean" },
+    parts: {
+      type: "array",
+      items: object({
+        id: string,
+        name: string,
+        operations: list,
+        state: string,
+        loss: object({ step: integer, line: integer, op: string, reason: string }),
+      }),
+    },
+  }),
 });
 export const inputs = {
   spec: project({ spec: fixed.spec }, false),
@@ -173,7 +201,7 @@ export const descriptions = {
   inspect: "Read syntax or geometry for a model and revision. For default syntax use sculta_spec.",
   tx: "Checkpoint, roll back, undo or reset one model. Reset clears its current parts and releases its engine.",
   export:
-    "Save the selected model revision or a part without overwriting. SVG and PNG are images. Static FBX needs configured local Blender and approval.",
+    "Save a model revision or part without overwriting. SVG and PNG are images. Static FBX and editable BLEND require configured Blender and approval. Review losses before requesting baking.",
   versions:
     "List or check Sculta engines, or request a change with separate approval. Switching affects new models only.",
 };

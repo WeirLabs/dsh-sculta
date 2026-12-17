@@ -45,6 +45,14 @@ export type Change = z.infer<typeof changeSchema>;
 export const jobSchema = z.strictObject({
   entry: z.url({ protocol: /^file$/ }),
   discover: z.boolean().optional(),
+  blend: z
+    .strictObject({
+      version: z.string(),
+      history: z.array(changeSchema).readonly(),
+      part: commandName.optional(),
+    })
+    .readonly()
+    .optional(),
   request: z
     .strictObject({ history: z.array(changeSchema).readonly(), command: commandSchema })
     .readonly()

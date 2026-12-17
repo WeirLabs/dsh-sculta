@@ -12,11 +12,24 @@ type Props = ClientProps & {
   readonly sessionId: SessionId;
   readonly running: boolean;
   readonly dialog: Prompt;
+  readonly canReview: boolean;
+  readonly clearFeedback: () => void;
   readonly open: (action: Prompt["action"]) => void;
   readonly cancel: () => void;
   readonly run: (input: Action) => Promise<void>;
 };
-export function Lifecycle({ t, api, sessionId, running, dialog, open, cancel, run }: Props) {
+export function Lifecycle({
+  t,
+  api,
+  sessionId,
+  running,
+  dialog,
+  open,
+  cancel,
+  run,
+  canReview,
+  clearFeedback,
+}: Props) {
   const [name, edit] = React.useState(dialog.action === "rename" ? (dialog.model?.name ?? "") : "");
   const input = React.useRef<HTMLInputElement>(null);
   React.useLayoutEffect(() => {
@@ -86,7 +99,17 @@ export function Lifecycle({ t, api, sessionId, running, dialog, open, cancel, ru
           serial={0}
         >
           {(data) => (
-            <ExportForm t={t} modelId={target.modelId} revision={dialog.revision} data={data} run={run} />
+            <ExportForm
+              t={t}
+              modelId={target.modelId}
+              revision={dialog.revision}
+              data={data}
+              run={run}
+              review={
+                canReview ? (request, signal) => api.blendReview(sessionId, request, signal) : undefined
+              }
+              clearFeedback={clearFeedback}
+            />
           )}
         </Page>
       )}

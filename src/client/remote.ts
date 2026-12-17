@@ -1,7 +1,17 @@
 import type { PartStats, PreviewPayload } from "../preview.js";
 import type { VersionRequest, VersionStatus } from "../versions/index.js";
 import type { contribution } from "../wire.js";
-import type { Action, ActionResult, BlenderInput, BlenderStatus, Details } from "../workspace-api.js";
+import type {
+  Action,
+  ActionResult,
+  BlenderInput,
+  BlenderStatus,
+  BlendRequest,
+  BlendReview,
+  Details,
+  FbxRequest,
+  FbxReview,
+} from "../workspace-api.js";
 import { parseScene, release } from "./geometry.js";
 
 export type SessionId = string & { readonly __brand: "SessionId" };
@@ -26,6 +36,8 @@ export interface Remote {
     ): Promise<Result<Details>>;
     act(sessionId: SessionId, input: Action, signal: AbortSignal): Promise<Result<ActionResult>>;
     blender(input: BlenderInput, signal: AbortSignal): Promise<Result<BlenderStatus>>;
+    blendReview(sessionId: SessionId, input: BlendRequest, signal: AbortSignal): Promise<Result<BlendReview>>;
+    fbxReview(sessionId: SessionId, input: FbxRequest, signal: AbortSignal): Promise<Result<FbxReview>>;
   };
 }
 export type Copy = (key: keyof typeof import("../../locale/en.json").ui) => string;

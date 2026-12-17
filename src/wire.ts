@@ -6,7 +6,11 @@ import {
   actions,
   blenderInput,
   blenderStatus,
+  blendRequest,
+  blendReview,
   details,
+  fbxRequest,
+  fbxReview,
   modelId,
   revision,
 } from "./workspace-api.js";
@@ -39,6 +43,20 @@ export const contribution = {
       method: "act",
       parameters: [session, parameter("input", actions)],
       result: codec("ActionResult", actionResult),
+    },
+    {
+      ...direct,
+      id: `${packageName}#blendReview`,
+      method: "blendReview",
+      parameters: [session, parameter("input", blendRequest)],
+      result: codec("BlendReview", blendReview),
+    },
+    {
+      ...direct,
+      id: `${packageName}#fbxReview`,
+      method: "fbxReview",
+      parameters: [session, parameter("input", fbxRequest)],
+      result: codec("FbxReview", fbxReview),
     },
     {
       ...direct,

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import type { BlendGrant } from "./blend-review.js";
 import { commandSchema, EngineError, run } from "./engine/index.js";
 import { checkCopyBoundary, findModel, type Mutation, mutate, snapshot } from "./models.js";
 import { type OutputContext, publishExport } from "./output/index.js";
@@ -12,6 +13,7 @@ export interface Caller {
   readonly session: Session;
   readonly signal: AbortSignal;
   readonly host?: { readonly id: string };
+  readonly grant?: BlendGrant;
 }
 export const selector = z.object({
   modelId: modelId.optional(),
@@ -79,11 +81,13 @@ export class Operations {
   private async save(source: Caller, input: Extract<Action, { action: "export" }>) {
     const { session, signal } = source;
     const { format, part, modelId, revision, path } = input;
+    if (format === "blend") return this.scenes.reviews.deliver(this, source, input);
     const target = this.scenes.target(session, modelId, revision);
     const { history, empty } = snapshot(target.model, revision);
     if (empty) throw new EngineError("geometry", "Cannot export an empty model");
     if (source.host !== undefined || this.ctx.sandboxPolicy.resolve({ session }).mode === "read-only")
       throw new EngineError("runtime", "Export requires local workspace write access");
+    const fbx = format === "fbx" ? await this.scenes.reviews.fbx(this, source, input) : undefined;
     return this.scenes.usingEngine(target, signal, async (entry) => {
       const result = await run(
         entry,
@@ -92,11 +96,14 @@ export class Operations {
       );
       if (!result.bytes || (part && !result.parts.includes(part)))
         throw new EngineError("geometry", "No matching geometry");
-      const bytes =
-        format === "fbx" ? await this.scenes.blender?.convert(result.bytes, signal) : result.bytes;
-      if (!bytes) throw new EngineError("runtime", "Configure Blender first");
+      const bytes = fbx ? await fbx.convert(result.bytes) : result.bytes;
       findModel(this.scenes.handle.stateOf(session).models, modelId);
-      await publishExport(this.ctx, source, { format, path, bytes });
+      await publishExport(this.ctx, source, {
+        format,
+        path,
+        bytes,
+        ...(fbx && { expectedTarget: fbx.destination }),
+      });
       const file = { modelId, revision, path, bytes: bytes.length, format, ...(part ? { part } : {}) };
       return { event: { kind: "export", modelId, file } as const, response: { modelId, revision, file } };
     });

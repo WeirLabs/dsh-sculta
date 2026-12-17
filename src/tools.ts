@@ -130,8 +130,10 @@ export function registerTools(ctx: ToolContext, scenes: Scenes) {
             raw,
             (name) => !scenes.handle.stateOf(session).models.some((m) => m.view.name === name),
           );
-          const approve = async (reason: string) => {
-            const decision = await ctx.get("approval")?.request({ agent, toolName, callId, reason, signal });
+          const approve = async (reason: string, lifetime = signal) => {
+            const decision = await ctx
+              .get("approval")
+              ?.request({ agent, toolName, callId, reason, signal: lifetime });
             if (decision !== "allowed-once")
               throw new EngineError("runtime", "Action not authorized. Stop and wait for user approval.");
           };
@@ -175,17 +177,22 @@ export function registerTools(ctx: ToolContext, scenes: Scenes) {
                   mutate(scenes.handle.stateOf(session).models, { kind: "delete", modelId, name, revision });
                   await approve(`Delete ${action.name} (${action.modelId}) r${action.revision}?`);
                 }
-                if (action.action === "export" && action.format === "fbx")
-                  await approve(
-                    `Run configured Blender for ${action.modelId} r${action.revision} ${action.part ?? "all"} → ${action.path}?`,
-                  );
-                return scenes.schedule(session, { signal, callId }, async (joined) => {
-                  const { response } = await workspace.perform(
-                    { session, signal: joined, ...(exec.host && { host: exec.host }) },
-                    action,
-                  );
-                  return response.file ?? response;
-                });
+                const source = { session, signal, ...(exec.host && { host: exec.host }) };
+                const approval =
+                  action.action === "export" && (action.format === "blend" || action.format === "fbx")
+                    ? await scenes.reviews.tool(workspace, source, { action, approve })
+                    : undefined;
+                return scenes.schedule(
+                  session,
+                  { signal: approval?.signal ?? signal, callId },
+                  async (joined) => {
+                    const { response } = await workspace.perform(
+                      { ...source, signal: joined, ...(approval && { grant: approval.grant }) },
+                      action,
+                    );
+                    return response.file ?? response;
+                  },
+                );
               }
               case "eval":
               case "tx":

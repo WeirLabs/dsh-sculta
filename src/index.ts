@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { Blender, type BlenderContext } from "./blender/index.js";
-import { type CommandContext, registerCommands } from "./commands.js";
+import { type CommandContext, registerCommands, unconfirmed } from "./commands.js";
 import { probe } from "./engine/index.js";
 import { EngineError } from "./engine/protocol.js";
 import { Operations } from "./operations.js";
@@ -12,7 +12,15 @@ import { registerTools, type ToolContext } from "./tools.js";
 import { type VersionRequest, Versions } from "./versions/index.js";
 import { baseline } from "./versions/storage.js";
 import { contribution } from "./wire.js";
-import type { Action, ActionResult, BlenderInput } from "./workspace-api.js";
+import {
+  type Action,
+  type ActionResult,
+  type BlenderInput,
+  type BlendRequest,
+  blendRequest,
+  type FbxRequest,
+  fbxRequest,
+} from "./workspace-api.js";
 
 export const inject = [
   "tools",
@@ -75,6 +83,24 @@ class ScultaRemote {
     const target = this.scenes.target(session, modelId, revision);
     return this.scenes.schedule(session, { signal }, (joined) => this.scenes.details(target, offset, joined));
   }
+  blendReview(sessionId: string, input: BlendRequest, signal: AbortSignal) {
+    const session = this.session(sessionId);
+    const target = blendRequest.parse(input);
+    return this.scenes.schedule(session, { signal }, (joined) =>
+      this.scenes.reviews.panel(new Operations(this.ctx, this.scenes), { session, signal: joined }, target),
+    );
+  }
+  fbxReview(sessionId: string, input: FbxRequest, signal: AbortSignal) {
+    const session = this.session(sessionId);
+    const target = fbxRequest.parse(input);
+    return this.scenes.schedule(session, { signal }, (joined) =>
+      this.scenes.reviews.fbxPanel(
+        new Operations(this.ctx, this.scenes),
+        { session, signal: joined },
+        target,
+      ),
+    );
+  }
   blender(input: BlenderInput, signal: AbortSignal) {
     if (!this.scenes.blender) throw new EngineError("runtime", "Blender unavailable");
     return this.scenes.blender.settings(input, AbortSignal.any([signal, this.scenes.signal]));
@@ -91,7 +117,7 @@ class ScultaRemote {
         return JSON.stringify({ workspace: 1, event: result.event });
       });
       if (!response || this.scenes.handle.stateOf(session).view.serial <= before)
-        throw new EngineError("runtime", "No committed record. Check the destination before retrying.");
+        throw new EngineError("runtime", unconfirmed);
       return response;
     });
   }

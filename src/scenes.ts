@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import type { PartId, Plan } from "../packages/sculta-blender-exporter/src/plan.js";
+import { BlendReviews } from "./blend-review.js";
 import { type Command, capabilities, EngineError, run } from "./engine/index.js";
 import { blank, defaultId, findModel, type Model, snapshot } from "./models.js";
 import type { Handle, Session } from "./projection.js";
@@ -9,7 +11,17 @@ import { WorkspaceError } from "./workspace-error.js";
 
 export interface Converter {
   settings(input: BlenderInput, signal: AbortSignal): Promise<BlenderStatus>;
-  convert(bytes: Uint8Array, signal: AbortSignal): Promise<Uint8Array>;
+  convert(bytes: Uint8Array, identity: string, signal: AbortSignal): Promise<Uint8Array>;
+  identity(signal: AbortSignal, format?: "blend" | "fbx"): Promise<string>;
+  project(
+    plan: Plan,
+    identity: string,
+    signal: AbortSignal,
+  ): Promise<{
+    readonly bytes: Uint8Array;
+    readonly version: string;
+    readonly deviations: readonly PartId[];
+  }>;
 }
 export type Target = { readonly model: Model; readonly revision: number };
 export function pages(m: Model, offset: number) {
@@ -31,6 +43,7 @@ export function pages(m: Model, offset: number) {
   return { history, exports, totalHistory: m.records.length + Number(hasSeed), totalExports: m.files.length };
 }
 export class Scenes extends SessionQueue {
+  readonly reviews = new BlendReviews();
   readonly #pins = new Map<string, Set<string>>();
   readonly #support = new Map<string, Awaited<ReturnType<typeof capabilities>>>();
   constructor(
@@ -55,6 +68,7 @@ export class Scenes extends SessionQueue {
   }
   override close(session: Session) {
     super.close(session);
+    this.reviews.close(session);
     for (const key of this.#pins.get(session.id) ?? []) this.versions.pin(key, undefined);
     this.#pins.delete(session.id);
   }
@@ -155,16 +169,23 @@ export class Scenes extends SessionQueue {
       return await this.usingEngine(target, signal, async (entry, version) => {
         const support = this.#support.get(version) ?? (await capabilities(entry, signal));
         this.#support.set(version, support);
-        const enabled = (await this.blender?.settings({ action: "status" }, signal))?.ready;
+        const enabled = await this.blender?.settings({ action: "status" }, signal);
         const actual = parts.length
           ? parts
           : (await run(entry, { history, command: { kind: "inspect", action: "scene" } }, signal)).parts;
-        const extra = enabled ? ["fbx"] : [];
+        const formats = (native: readonly string[]) => {
+          const options = [...native];
+          if (enabled?.ready && native.includes("glb")) {
+            if (enabled.fbx ?? enabled.blend === undefined) options.push("fbx");
+            if (enabled.blend && support.scene.includes("glb")) options.push("blend");
+          }
+          return options;
+        };
         return {
           ...page,
           parts: [...actual],
-          formats: [...support.scene, ...extra],
-          partFormats: [...support.part, ...extra],
+          formats: formats(support.scene),
+          partFormats: formats(support.part),
         };
       });
     } catch (error) {

@@ -3,24 +3,41 @@ import { createReadStream } from "node:fs";
 import { lstat, mkdir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { basename, isAbsolute, join } from "node:path";
 import { z } from "zod";
+import { BlendError } from "../../packages/sculta-blender-exporter/src/core.js";
+import type { PartId, Plan } from "../../packages/sculta-blender-exporter/src/plan.js";
 import { assertNever, EngineError } from "../engine/protocol.js";
 import { type BlenderContext, Converter } from "./process.js";
 
 export { type BlenderContext, blenderInject } from "./process.js";
 
-const config = z.strictObject({
+const legacy = z.strictObject({
   path: z.string().refine(isAbsolute),
   resolved: z.string().refine(isAbsolute),
   digest: z.string().regex(/^[a-f0-9]{64}$/),
   version: z.string().regex(/^\d+\.\d+\.\d+$/),
 });
+const config = z.union([
+  legacy
+    .extend({ fbx: z.boolean(), blend: z.boolean(), generation: z.uuid() })
+    .refine((saved) => saved.fbx || saved.blend),
+  legacy.transform((saved) => ({ ...saved, fbx: true, blend: false })),
+]);
+
 type Settings = { readonly action: "status" | "configure" | "clear"; readonly path?: string | undefined };
-type Status = { readonly ready: boolean; readonly version: string | null; readonly error: string | null };
+type Status = {
+  readonly ready: boolean;
+  readonly version: string | null;
+  readonly error: string | null;
+  readonly fbx?: boolean;
+  readonly blend?: boolean;
+};
 const disabled = { ready: false, version: null, error: null } as const;
 
 function failure(error: unknown, signal: AbortSignal) {
   signal.throwIfAborted();
   if (error instanceof EngineError) return error;
+  if (error instanceof BlendError)
+    return new EngineError(error.code === "LIMIT" ? "resource" : "runtime", error.message);
   return new EngineError(
     "runtime",
     "Blender unavailable. Check permissions and configure a trusted Blender executable in settings.",
@@ -84,7 +101,8 @@ export class Blender {
     const check = await this.identify(saved.path, signal);
     if (check.resolved !== saved.resolved || check.digest !== saved.digest)
       throw new EngineError("runtime", "Blender changed. Configure it again in settings.");
-    return { ...check, version: saved.version };
+    const identity = createHash("sha256").update(JSON.stringify(saved)).digest("hex");
+    return { ...check, version: saved.version, fbx: saved.fbx, blend: saved.blend, identity };
   }
 
   async settings(input: Settings, signal: AbortSignal): Promise<Status> {
@@ -93,7 +111,9 @@ export class Blender {
         switch (input.action) {
           case "status": {
             const saved = await this.load(deadline);
-            return saved ? { ready: true, version: saved.version, error: null } : disabled;
+            if (!saved) return disabled;
+            const { version, fbx, blend } = saved;
+            return { ready: true, version, fbx, blend, error: null };
           }
           case "clear":
             await rm(this.file, { force: true });
@@ -103,20 +123,27 @@ export class Blender {
             await mkdir(this.root, { recursive: true, mode: 0o700 });
             if (!(await lstat(this.root)).isDirectory())
               throw new EngineError("runtime", "Unsafe Blender storage.");
-            const { version } = await converter.run(resolved, undefined, deadline);
+            const { version, fbx, blend } = await converter.probe(resolved, deadline);
+            const check = await this.identify(path, deadline);
+            if (check.digest !== digest || check.resolved !== resolved)
+              throw new EngineError("runtime", "Blender changed during detection. Configure it again.");
             const temp = join(this.root, `blender-${randomUUID()}.tmp`);
             try {
-              await writeFile(temp, JSON.stringify({ path, resolved, digest, version }), {
-                flag: "wx",
-                mode: 0o600,
-                signal: deadline,
-              });
+              await writeFile(
+                temp,
+                JSON.stringify({ path, resolved, digest, version, fbx, blend, generation: randomUUID() }),
+                {
+                  flag: "wx",
+                  mode: 0o600,
+                  signal: deadline,
+                },
+              );
               deadline.throwIfAborted();
               await rename(temp, this.file);
             } finally {
               await rm(temp, { force: true });
             }
-            return { ready: true, version, error: null };
+            return { ready: true, version, fbx, blend, error: null };
           }
           default:
             return assertNever(input.action);
@@ -127,14 +154,48 @@ export class Blender {
     }
   }
 
-  async convert(glb: Uint8Array, signal: AbortSignal): Promise<Uint8Array> {
+  private async trusted(signal: AbortSignal, format: "blend" | "fbx", identity: string | null) {
+    const saved = await this.load(signal);
+    if (!saved?.[format])
+      throw new EngineError(
+        "runtime",
+        `Configure Blender in settings and verify ${format.toUpperCase()} support.`,
+      );
+    if (identity !== null && saved.identity !== identity)
+      throw new EngineError("runtime", "Blender configuration changed. Confirm the export again.");
+    return saved;
+  }
+
+  identity(signal: AbortSignal, format: "blend" | "fbx" = "blend"): Promise<string> {
+    return this.exclusive(signal, async (deadline) => (await this.trusted(deadline, format, null)).identity);
+  }
+
+  project(
+    plan: Plan,
+    identity: string,
+    signal: AbortSignal,
+  ): Promise<{
+    readonly bytes: Uint8Array;
+    readonly version: string;
+    readonly deviations: readonly PartId[];
+  }> {
     return this.exclusive(signal, async (deadline) => {
-      const saved = await this.load(deadline);
-      if (!saved) throw new EngineError("runtime", "Configure Blender in settings before exporting FBX.");
+      const saved = await this.trusted(deadline, "blend", identity);
+      const result = await saved.converter.project(saved.resolved, plan, deadline);
+      if (result.version !== saved.version)
+        throw new EngineError("runtime", "Blender version changed. Configure it again.");
+      await this.trusted(deadline, "blend", identity);
+      return result;
+    });
+  }
+  async convert(glb: Uint8Array, identity: string, signal: AbortSignal): Promise<Uint8Array> {
+    return this.exclusive(signal, async (deadline) => {
+      const saved = await this.trusted(deadline, "fbx", identity);
       const result = await saved.converter.run(saved.resolved, glb, deadline);
       deadline.throwIfAborted();
       if (result.version !== saved.version)
         throw new EngineError("runtime", "Blender version changed. Configure it again.");
+      await this.trusted(deadline, "fbx", identity);
       return result.bytes;
     });
   }

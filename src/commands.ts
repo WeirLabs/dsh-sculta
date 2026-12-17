@@ -1,6 +1,8 @@
 import { z } from "zod";
 
 const name = "sculta-workspace";
+export const unconfirmed =
+  "SCULTA_UNCONFIRMED: Session receipt unavailable. Check the workspace and export destination before retrying.";
 const commandId = z.string().regex(/^cmd-[0-9a-f]{8}-[1-9]\d*$/);
 const run = z.strictObject({
   commandId,
@@ -79,20 +81,25 @@ export function registerCommands(ctx: CommandContext) {
     // Cancelling execute races the handler and logs an early failure even if
     // publication already succeeded. Let the operation own cancellation instead.
     const key = new AbortController().signal;
+    let completed: string | undefined;
     pending.set(key, {
       agent,
-      invoke: () => {
+      invoke: async () => {
         signal.throwIfAborted();
         if (ctx.agents.get(sessionId) !== agent) throw new DOMException("Session closed.", "AbortError");
-        return operation(agent.session, signal);
+        completed = await operation(agent.session, signal);
+        return completed;
       },
     });
     try {
       const execution = await ctx.commands.execute(agent, `/${name}`, [], key);
-      if (execution?.result.kind !== "success") {
+      if (execution?.result.kind !== "success" || execution.result.text !== completed) {
         throw new DOMException("Sculta command rejected.", "InvalidStateError");
       }
       return execution.result.text;
+    } catch (error) {
+      if (completed !== undefined) throw new DOMException(unconfirmed, "InvalidStateError");
+      throw error;
     } finally {
       pending.delete(key);
     }

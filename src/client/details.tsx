@@ -1,5 +1,6 @@
 import * as React from "react";
 import type { Details } from "../workspace-api.js";
+import { BlendReceipt } from "./blend-parts.js";
 import type { ClientProps, Copy, SessionId } from "./remote.js";
 import type { Revision } from "./selection.js";
 
@@ -112,6 +113,7 @@ export function Records({ latest, serial, browse, ...target }: RecordsProps) {
                           r{file.revision} · {file.part ?? t("whole")} · {file.format.toUpperCase()} ·{" "}
                           {file.bytes.toLocaleString()} B
                         </div>
+                        {file.blend && <BlendReceipt report={file.blend} t={t} />}
                       </div>
                     ))}
                 {(offset > 0 || count > 20) && <Pager offset={offset} count={count} t={t} page={page} />}
