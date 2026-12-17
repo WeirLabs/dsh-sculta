@@ -4,6 +4,7 @@ import { expect, it } from "vitest";
 import { display, parseScene, partBounds, release } from "../src/client/geometry.js";
 import { loadScene, type Result } from "../src/client/remote.js";
 import { defaults, retainParts, selected, toggle } from "../src/client/selection.js";
+import type { PreviewPayload } from "../src/preview.js";
 
 const a = {
   modelId: "a",
@@ -111,11 +112,13 @@ it("restores every shared mesh instance after all are hidden", async () => {
 it.each(["success", "failure"] as const)(
   "drops a late %s after another model loads at equal revision",
   async (outcome) => {
-    const response: Result<Uint8Array> =
-      outcome === "success" ? { ok: true, value: assembly() } : { ok: false, error: new RangeError("old") };
+    const response: Result<PreviewPayload> =
+      outcome === "success"
+        ? { ok: true, value: { glb: assembly() } }
+        : { ok: false, error: new RangeError("old") };
     const previous = new AbortController();
     const nextRequest = loadScene(
-      Promise.resolve({ ok: true, value: assembly() }),
+      Promise.resolve({ ok: true, value: { glb: assembly() } }),
       new AbortController().signal,
     );
     const old = loadScene(

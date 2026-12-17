@@ -1,26 +1,29 @@
 import {
   Box3,
+  type BufferGeometry,
   type Group,
   LoadingManager,
   type Material,
   Mesh,
-  type Object3D,
   type OrthographicCamera,
   Sphere,
   Texture,
   Vector3,
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { ownership } from "./ownership.js";
 
 export function release(group: Group) {
   const materials = new Set<Material>();
+  const geometries = new Set<BufferGeometry>();
   group.traverse((node) => {
     if (node instanceof Mesh) {
-      node.geometry.dispose();
+      geometries.add(node.geometry);
       const owned: Material | Material[] = node.material;
       for (const material of Array.isArray(owned) ? owned : [owned]) materials.add(material);
     }
   });
+  for (const geometry of geometries) geometry.dispose();
   for (const material of materials) {
     for (const value of Object.values(material)) if (value instanceof Texture) value.dispose();
     material.dispose();
@@ -34,19 +37,14 @@ export async function parseScene(bytes: Uint8Array) {
   });
   const glb = bytes.slice().buffer;
   if (new DataView(glb).getUint32(0, true) !== 0x46546c67) throw new TypeError("GLB");
-  const { scene } = await new GLTFLoader(manager).parseAsync(glb, "");
+  const gltf = await new GLTFLoader(manager).parseAsync(glb, "");
+  const { scene } = gltf;
   const bounds = new Box3().setFromObject(scene, true).getBoundingSphere(new Sphere());
   if (!Number.isFinite(bounds.radius) || bounds.radius <= 0) {
     release(scene);
     throw new RangeError("GLB bounds");
   }
-  const parts = new Map<string, Object3D>();
-  // GLTFLoader sanitizes Object3D.name; userData retains the original node name.
-  scene.traverse((node) => {
-    const { name }: Record<string, unknown> = node.userData;
-    if (typeof name === "string") parts.set(name, node);
-  });
-  return { scene, bounds, parts };
+  return { scene, bounds, ...ownership(gltf) };
 }
 
 export type Model = Awaited<ReturnType<typeof parseScene>>;
@@ -54,9 +52,15 @@ export type Display = {
   readonly hidden: ReadonlySet<string>;
   readonly grid: boolean;
   readonly wire: boolean;
+  readonly active?: string | undefined;
+  readonly isolated?: boolean;
 };
 export function display(model: Model, options: Display) {
-  for (const [name, node] of model.parts) node.visible = !options.hidden.has(name);
+  const active = options.isolated ? options.active : undefined;
+  const path = active && model.ancestors.get(active);
+  for (const [name, node] of model.parts) {
+    node.visible = !options.hidden.has(name) && (!path || active === name || path.includes(name));
+  }
   model.scene.traverse((node) => {
     if (!(node instanceof Mesh)) return;
     const owned: Material | Material[] = node.material;

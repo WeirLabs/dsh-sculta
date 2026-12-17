@@ -5,6 +5,7 @@ import { fitModel, frustum, parseScene, release } from "../src/client/geometry.j
 import { loadScene, type Result } from "../src/client/remote.js";
 import { choices } from "../src/client/settings.js";
 import { onContextLost } from "../src/client/viewport.js";
+import type { PreviewPayload } from "../src/preview.js";
 
 const engine = await loadSculta();
 function assembly() {
@@ -50,7 +51,7 @@ it.each([0.25, 1, 3])("frames the complete assembly when resetting at aspect rat
 });
 
 it("drops a delayed remote result after a newer revision supersedes it", async () => {
-  const pending = Promise.resolve<Result<Uint8Array>>({ ok: true, value: assembly() });
+  const pending = Promise.resolve<Result<PreviewPayload>>({ ok: true, value: { glb: assembly() } });
   const controller = new AbortController();
   const request = loadScene(pending, controller.signal);
   controller.abort();
@@ -58,7 +59,7 @@ it("drops a delayed remote result after a newer revision supersedes it", async (
 });
 
 it("rejects malformed bytes rather than publishing a replacement scene", async () => {
-  const request = Promise.resolve({ ok: true, value: new Uint8Array(16) } as const);
+  const request = Promise.resolve({ ok: true, value: { glb: new Uint8Array(16) } } as const);
   const next = loadScene(request, new AbortController().signal);
   await expect(next).rejects.toThrow(TypeError);
 });

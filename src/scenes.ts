@@ -180,10 +180,10 @@ export class Scenes extends SessionQueue {
     const target = this.target(session, selection.modelId, selection.revision);
     if (snapshot(target.model, target.revision).empty) throw new EngineError("geometry", "Empty revision");
     return this.schedule(session, { signal }, async (joined) => {
-      const { bytes } = await this.compute(target, { kind: "export", format: "glb" }, joined);
+      const { bytes, statistics } = await this.compute(target, { kind: "preview" }, joined);
       findModel(this.handle.stateOf(session).models, selection.modelId);
       if (!bytes) throw new EngineError("geometry", "Preview unavailable");
-      return { glb: bytes };
+      return { glb: bytes, statistics };
     });
   }
 }

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { formats } from "../formats.js";
+import { type PartStats, statistics } from "../preview.js";
 
 export { formats };
 
@@ -35,7 +36,10 @@ const output = z.strictObject({
   part: commandName.optional(),
 });
 export const changeSchema = z.discriminatedUnion("kind", [evaluate, tx]).readonly();
-export const commandSchema = z.discriminatedUnion("kind", [evaluate, tx, inspect, output]).readonly();
+const preview = z.strictObject({ kind: z.literal("preview") });
+export const commandSchema = z
+  .discriminatedUnion("kind", [evaluate, tx, inspect, output, preview])
+  .readonly();
 export type Command = z.infer<typeof commandSchema>;
 export type Change = z.infer<typeof changeSchema>;
 export const jobSchema = z.strictObject({
@@ -52,15 +56,17 @@ export const resultSchema = z.strictObject({
   empty: z.boolean(),
   parts: z.array(z.string()).readonly(),
   bytes: z.instanceof(Uint8Array).optional(),
+  statistics,
 });
 export type Result = {
   readonly summary: string;
   readonly empty: boolean;
   readonly parts: readonly string[];
   readonly bytes?: Uint8Array;
+  readonly statistics?: readonly PartStats[] | undefined;
 };
 const supported = z.array(z.enum(formats)).readonly();
-export const probeSchema = resultSchema.omit({ bytes: true }).extend({
+export const probeSchema = resultSchema.omit({ bytes: true, statistics: true }).extend({
   capabilities: z.strictObject({ scene: supported, part: supported }).readonly(),
 });
 export type ProbeResult = z.infer<typeof probeSchema>;

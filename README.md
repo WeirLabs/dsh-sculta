@@ -38,10 +38,13 @@ Open **DSH Sculta Studio** in the session’s right sidebar. Tell the assistant 
 
 | Task | Controls |
 | :--- | :--- |
-| Inspect geometry | Drag to orbit and scroll to zoom. Toggle **Grid** or **Wireframe** to inspect the structure. Choose **Reset view** to frame the model. |
-| Inspect a part | Expand **Parts** to hide obstructing geometry or focus on a single part. |
+| Inspect geometry | Drag to orbit and scroll to zoom. Toggle **Grid** or **Wireframe** to inspect the structure. Choose **Fit model** to frame the model. |
+| Inspect a part | Hover to see its name, click or tap to select, and double-click to focus. You can also use the keyboard to select a name under **Parts**. Click empty space or press `Esc` in the inspection area to clear the selection. |
+| See inside | **Hide** an obstruction or **Isolate** the selected part. **Exit isolation** restores your previous visibility settings. **Show all** also reveals parts you hid manually. |
 | Manage models | Use `+` to create a model and switch between tabs. Name the model you want to edit in chat. |
 | Explore alternatives | Open **History** to inspect a read-only revision. Choose **Duplicate** to edit a copy without changing the original. |
+
+The inspector shows the displayed revision, X/Y/Z dimensions, vertex and face counts, and watertightness. Faces are counted on the model, not the triangulated preview. If an instance has no independent statistics, those fields show **Unavailable**. You can still focus, hide, or isolate it. Selecting a part does not direct the assistant’s next edit.
 
 ## Export
 
@@ -57,7 +60,7 @@ Select a revision and choose **Export**. Pick the whole model or one part, choos
 | Exchange a mesh | OBJ / FBX | OBJ exports geometry without an MTL file. Static FBX requires Blender. |
 | Share an image | SVG / PNG | A vector drawing or a raster render |
 
-**Hiding a part does not exclude it from export.** To export one part, select it under **Scope**. The preview camera does not affect the exported file.
+**Entire model includes all parts, even those hidden manually or by isolation.** To export one part, select it under **Include**. Neither the current selection nor the preview camera changes the export.
 
 For **static FBX**, open **Plugins → DSH Sculta Studio**, enter the absolute path to a trusted local Blender executable and verify it. Reopen Export and approve Blender for that export. Other formats do not require Blender.
 

@@ -1,3 +1,4 @@
+import type { PartStats, PreviewPayload } from "../preview.js";
 import type { VersionRequest, VersionStatus } from "../versions/index.js";
 import type { contribution } from "../wire.js";
 import type { Action, ActionResult, BlenderInput, BlenderStatus, Details } from "../workspace-api.js";
@@ -15,7 +16,7 @@ export interface Remote {
       modelId: string,
       revision: number,
       signal: AbortSignal,
-    ): Promise<Result<Uint8Array>>;
+    ): Promise<Result<PreviewPayload>>;
     details(
       sessionId: SessionId,
       modelId: string,
@@ -33,14 +34,26 @@ export interface ClientProps {
   readonly t: Copy;
 }
 
-export async function loadScene(request: Promise<Result<Uint8Array>>, signal: AbortSignal) {
+export async function loadScene(request: Promise<Result<PreviewPayload>>, signal: AbortSignal) {
   const result = await request;
   if (signal.aborted) return;
   if (!result.ok) throw result.error;
-  const model = await parseScene(result.value);
+  const model = await parseScene(result.value.glb);
   if (signal.aborted) {
     release(model.scene);
     return;
   }
-  return model;
+  const statistics = new Map<string, PartStats>();
+  const seen = new Set<string>();
+  for (const part of result.value.statistics ?? []) {
+    const { name } = part;
+    if (!model.parts.has(name) || model.groups.has(name) || model.ambiguous.has(name)) continue;
+    if (seen.has(name)) {
+      statistics.delete(name);
+      continue;
+    }
+    seen.add(name);
+    statistics.set(name, model.unit ? part : { ...part, size: undefined });
+  }
+  return { ...model, statistics };
 }

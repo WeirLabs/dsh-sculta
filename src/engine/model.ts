@@ -67,9 +67,12 @@ export function model(
     case "inspect":
       text = inspect(engine, session, command);
       break;
+    case "preview":
     case "export": {
-      const { part, format } = command;
-      const parts = Object.keys(session.inspect().parts);
+      const { part, format } =
+        command.kind === "preview" ? { part: undefined, format: "glb" as const } : command;
+      const observations = session.inspect().parts;
+      const parts = Object.keys(observations);
       if (!parts.length) throw new EngineError("geometry", "Cannot export an empty scene");
       if (part !== undefined && !parts.includes(part))
         throw new EngineError("geometry", `Unknown part: ${part}`);
@@ -78,7 +81,16 @@ export function model(
       if (!bytes.length) throw new EngineError("geometry", "Empty export");
       if (bytes.length > maxExportBytes)
         throw new EngineError("resource", "Export exceeds 32 MiB; simplify geometry or export a part");
-      return { summary: `${format}: ${bytes.length} bytes`, empty: false, parts, bytes };
+      const result = { summary: `${format}: ${bytes.length} bytes`, empty: false, parts, bytes };
+      if (command.kind === "export") return result;
+      const statistics = Object.entries(observations).map(([name, { size, verts, faces, watertight }]) => ({
+        name,
+        size,
+        verts,
+        faces,
+        watertight,
+      }));
+      return { ...result, statistics };
     }
     default:
       return assertNever(command);

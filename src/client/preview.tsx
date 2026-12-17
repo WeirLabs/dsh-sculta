@@ -1,12 +1,34 @@
 import * as React from "react";
 import { type Props, useFrame } from "./frame.js";
-import { toggle } from "./selection.js";
+import { isHidden } from "./inspection.js";
+import { Inspector } from "./inspector.js";
+import { Parts } from "./parts.js";
 export function Preview(props: Props) {
   const { t, history, empty, revision } = props;
-  const { options, change, frame, error, canvas, surface, failed, setFailed, retry } = useFrame(props);
-  const names = React.useMemo(() => frame?.names ?? [], [frame]);
-  const hidden = names.length > 0 && names.every((name) => options.hidden.has(name));
-  const restore = () => change({ ...options, hidden: new Set() });
+  const { options, act, frame, hover, error, canvas, surface, failed, setFailed, retry } = useFrame(props);
+  const hidden = React.useMemo(
+    () =>
+      frame &&
+      frame.names.size > frame.groups.size &&
+      [...frame.names.keys()].every((key) => frame.groups.has(key) || isHidden(frame, options, key)),
+    [frame, options],
+  );
+  const onKeyDown = (event: React.KeyboardEvent) => {
+    if (
+      event.key !== "Escape" ||
+      !options.active ||
+      event.defaultPrevented ||
+      event.nativeEvent.isComposing ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.altKey ||
+      event.shiftKey
+    )
+      return;
+    event.stopPropagation();
+    event.preventDefault();
+    act({ kind: "clear" });
+  };
   const placeholder = empty ? (
     <div className="sculta-center">
       <strong>{t("empty")}</strong>
@@ -24,10 +46,20 @@ export function Preview(props: Props) {
       </div>
     );
   return (
-    <>
+    <section className="sculta-view" aria-label={t("guide")} onKeyDown={onKeyDown}>
       {placeholder}
       <div className="sculta-stage" style={empty ? { display: "none" } : undefined}>
-        <canvas ref={canvas} aria-label={t("guide")} title={t("controls")} />
+        <canvas
+          ref={canvas}
+          tabIndex={0}
+          aria-label={t("controls")}
+          title={hover ? undefined : t("controls")}
+        />
+        {hover && frame && (
+          <div className="sculta-hover" dir="auto">
+            {frame.names.get(hover)}
+          </div>
+        )}
         {error !== undefined ? (
           <div className="sculta-overlay" role="alert">
             {t("previewError")}: {error}
@@ -43,7 +75,7 @@ export function Preview(props: Props) {
         ) : (
           hidden && (
             <div className="sculta-overlay">
-              <button type="button" onClick={restore}>
+              <button type="button" onClick={() => act({ kind: "restore" })}>
                 {t("showAll")}
               </button>
             </div>
@@ -58,18 +90,10 @@ export function Preview(props: Props) {
             </div>
           )}
           <div className="sculta-row sculta-controls">
-            <button
-              type="button"
-              aria-pressed={options.wire}
-              onClick={() => change({ ...options, wire: !options.wire })}
-            >
+            <button type="button" aria-pressed={options.wire} onClick={() => act({ kind: "wire" })}>
               {t("wire")}
             </button>
-            <button
-              type="button"
-              aria-pressed={options.grid}
-              onClick={() => change({ ...options, grid: !options.grid })}
-            >
+            <button type="button" aria-pressed={options.grid} onClick={() => act({ kind: "grid" })}>
               {t("grid")}
             </button>
             <span className="sculta-grow" />
@@ -93,41 +117,14 @@ export function Preview(props: Props) {
               {t("reset")}
             </button>
           </div>
-          <details className="sculta-fold">
-            <summary>
-              {t("parts")} · {names.length}
-            </summary>
-            <div className="sculta-row">
-              <span className="sculta-grow">{t("controls")}</span>
-              <button type="button" onClick={restore}>
-                {t("showAll")}
-              </button>
-            </div>
-            {names.map((name) => (
-              <div key={name} className="sculta-row">
-                <label className="sculta-grow">
-                  <input
-                    type="checkbox"
-                    checked={!options.hidden.has(name)}
-                    onChange={() => change(toggle(options, name))}
-                  />{" "}
-                  {name}
-                </label>
-                <button
-                  type="button"
-                  disabled={!frame}
-                  onClick={() => {
-                    if (options.hidden.has(name)) change(toggle(options, name));
-                    surface.current?.focus(name);
-                  }}
-                >
-                  {t("focus")}
-                </button>
-              </div>
-            ))}
-          </details>
+          {frame && (
+            <>
+              <Inspector frame={frame} options={options} act={act} t={t} />
+              <Parts frame={frame} options={options} act={act} t={t} />
+            </>
+          )}
         </>
       )}
-    </>
+    </section>
   );
 }

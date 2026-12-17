@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { name as packageName } from "../package.json";
+import { previewPayload } from "./preview.js";
 import {
   actionResult,
   actions,
@@ -23,7 +24,6 @@ const direct = {
   invocation: { kind: "direct" },
   cancellation: { parameter: "signal" },
 } as const;
-const previewPayload = z.object({ glb: z.instanceof(Uint8Array) });
 const versionInput = z.strictObject({
   action: z.enum(["list", "check", "install", "update", "switch", "remove"]),
   version: z.string().max(32).optional(),
@@ -78,10 +78,11 @@ export const contribution = {
       result: {
         ...codec("Preview", previewPayload),
         encode(value: unknown, writeBytes: (bytes: Uint8Array, path: readonly string[]) => null) {
-          return { glb: writeBytes(previewPayload.parse(value).glb, ["glb"]) };
+          const { glb, statistics } = previewPayload.parse(value);
+          return { glb: writeBytes(glb, ["glb"]), statistics };
         },
         decode(value: unknown) {
-          return previewPayload.parse(value).glb;
+          return previewPayload.parse(value);
         },
       },
     },

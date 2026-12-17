@@ -37,15 +37,30 @@ export const styles = `
 .sculta-settings .sculta-version {padding:12px 0;border-top:1px solid var(--dsw-alias-border-l1)}
 .sculta-settings .sculta-version:last-child {padding-bottom:0}
 .sculta-settings [role=status],.sculta-settings [role=alert] {margin-bottom:12px}
-.sculta-preview {display:flex;flex-direction:column;gap:10px;height:100%;padding:12px;overflow:auto;font-size:12px}
-.sculta-preview .sculta-stage {flex:1;position:relative;min-height:120px;border-radius:12px;background:radial-gradient(var(--dsw-alias-border-l2) .65px,transparent .9px) center/18px 18px,var(--dsw-alias-bg-base)}
+.sculta-preview {display:flex;flex-direction:column;gap:10px;height:100%;padding:12px;overflow:auto;scrollbar-gutter:stable;font-size:12px}
+.sculta-view {display:contents}
+/* The first pick must not resize or move the canvas under the second click. */
+.sculta-preview .sculta-stage {flex:0 0 calc(100% - 260px);position:relative;border-radius:12px;background:radial-gradient(var(--dsw-alias-border-l2) .65px,transparent .9px) center/18px 18px,var(--dsw-alias-bg-base)}
 .sculta-preview canvas {display:block;position:absolute;inset:0;width:100%;height:100%;cursor:grab}
 .sculta-preview canvas:active {cursor:grabbing}
 .sculta-preview .sculta-center {display:grid;justify-items:center;gap:8px;margin:auto;text-align:center;color:var(--dsw-alias-label-secondary);max-width:28ch;font-size:13px}
 .sculta-preview .sculta-center svg {width:48px;height:48px;color:var(--dsw-alias-brand-primary);margin-bottom:6px}
 .sculta-preview .sculta-center strong {font-size:15px}
-.sculta-preview > :not(.sculta-stage) {flex-shrink:0;min-width:0}
+.sculta-preview > *, .sculta-view > * {flex-shrink:0;min-width:0}
 .sculta-preview .sculta-stage {min-height:180px;display:grid;place-items:center;overflow:hidden}
+.sculta-preview canvas:focus-visible {outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-3px;border-radius:inherit}
+.sculta-hover {pointer-events:none;position:absolute;top:10px;left:10px;max-width:calc(100% - 36px);padding:3px 8px;border-radius:7px;background:var(--dsw-alias-bg-layer-1);box-shadow:0 0 0 1px var(--dsw-alias-border-l1);white-space:pre-wrap}
+.sculta-inspector {display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:8px 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1)}
+.sculta-inspector .sculta-part-name {font-size:14px}
+.sculta-stats {display:flex;flex-wrap:wrap;gap:2px 12px;font-variant-numeric:tabular-nums}
+.sculta .sculta-inspector button {padding:3px 8px}
+.sculta-inspector .sculta-controls button {flex:1 0 auto;max-width:min(150px,100%)}
+.sculta-part-name {flex:1;min-width:0;white-space:pre-wrap;text-align:start;overflow-wrap:anywhere}
+.sculta button.sculta-part-name {background:transparent;border-color:transparent;padding-inline:6px}
+.sculta button.sculta-part-name:disabled {opacity:1;color:var(--dsw-alias-label-secondary)}
+.sculta-rows {position:relative;max-height:max(160px,28vh);overflow:auto;scrollbar-width:thin;padding-inline:4px;scroll-padding-block:5px}
+.sculta .sculta-part {gap:5px}
+.sculta .sculta-part input {width:16px;height:16px;cursor:pointer}
 .sculta-overlay {position:relative;max-width:85%;padding:10px;line-height:1.6;border-radius:10px;background:var(--dsw-alias-bg-layer-1);box-shadow:0 0 0 1px var(--dsw-alias-border-l1)}
 .sculta-preview button {padding:5px 9px}
 .sculta .sculta-danger {color:var(--dsw-alias-state-error-primary)}
@@ -67,7 +82,7 @@ export const styles = `
 .sculta-form {box-sizing:border-box;margin:0;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;padding:12px;background:var(--dsw-alias-bg-base);display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 .sculta-form label {display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
 .sculta-note {color:var(--dsw-alias-label-secondary)}
-.sculta-fold,.sculta-list {max-height:30vh;overflow:auto;scrollbar-width:thin}
+.sculta-list {max-height:30vh;overflow:auto;scrollbar-width:thin}
 .sculta-fold summary {cursor:pointer;font-weight:500;padding:8px 0;border-block:1px solid var(--dsw-alias-border-l1)}
 .sculta-fold .sculta-row,.sculta-file {padding:5px 0;border-bottom:1px solid var(--dsw-alias-border-l1)}
 .sculta-fold .sculta-grow {flex:1;min-width:0}
