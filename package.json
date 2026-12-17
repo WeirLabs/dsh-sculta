@@ -68,7 +68,7 @@
   "scripts": {
     "build": "node build.mjs",
     "check": "biome check . && tsc --noEmit",
-    "test": "node build.mjs && vitest run",
+    "test": "node build.mjs && vitest run --dir tests",
     "prepack": "node build.mjs"
   },
   "dependencies": {

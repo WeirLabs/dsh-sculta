@@ -1,0 +1,9 @@
+node_modules/
+dist/
+coverage/
+.tmp/
+*.tgz
+*.blend*
+__pycache__/
+.ruff_cache/
+.venv/

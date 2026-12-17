@@ -1,0 +1,41 @@
+{
+  "name": "sculta-blender-exporter",
+  "version": "0.1.0",
+  "description": "Reconstruct editable Blender projects from Sculta-Pipe history",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "GPL-3.0-or-later",
+  "files": [
+    "dist",
+    "examples",
+    "blender/*.py"
+  ],
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": "./dist/index.js",
+    "./core": "./dist/core.js",
+    "./plan": "./dist/plan.js",
+    "./managed": "./dist/managed.js"
+  },
+  "bin": {
+    "sculta-blender-exporter": "dist/cli.js"
+  },
+  "scripts": {
+    "check": "biome check . && tsc --noEmit",
+    "build": "tsc -p tsconfig.build.json",
+    "test": "tsc -p tsconfig.build.json && vitest run tests",
+    "prepack": "tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "sculta-3d": "0.4.7",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@types/node": "24.19.5",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12"
+  }
+}

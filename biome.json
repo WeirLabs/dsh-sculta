@@ -1,6 +1,8 @@
 {
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
-  "files": { "includes": ["src/**", "tests/**", "locale/**", "*.json", "*.mjs"] },
+  "files": {
+    "includes": ["src/**", "tests/**", "locale/**", "*.json", "*.mjs", "!!packages/sculta-blender-exporter"]
+  },
   "formatter": { "enabled": true, "indentStyle": "space", "lineWidth": 110 },
   "linter": {
     "rules": {

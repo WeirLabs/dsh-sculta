@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "engineVersion": "0.4.7",
+  "steps": [
+    { "kind": "eval", "unit": "m", "code": "flange = box(4,2,0.4)" },
+    { "kind": "eval", "code": "flange = flange | cut(cyl(0.5,1))" },
+    { "kind": "eval", "code": "pin = cyl(0.3,1,at=(3,0,0))" },
+    { "kind": "eval", "code": "sample = box(4,2,1,at=(-5,0,0)) | decimate(0.5)" }
+  ]
+}
