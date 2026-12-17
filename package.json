@@ -42,6 +42,7 @@
     "dist/index.js",
     "dist/worker.js",
     "dist/convert.py",
+    "dist/blender/*.py",
     "dist/client.js",
     "dist/notices.txt",
     "icon.svg",

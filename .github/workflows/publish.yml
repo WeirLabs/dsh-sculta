@@ -67,6 +67,10 @@ jobs:
             'package.json', 'LICENSE', 'README.md', 'README.zh-CN.md', 'cordis.patch.yml',
             'icon.svg', 'locale/en.json', 'locale/zh.json', 'dist/index.js', 'dist/client.js',
             'dist/worker.js', 'dist/convert.py', 'dist/notices.txt',
+            'dist/blender/contract.py', 'dist/blender/contract_decode.py', 'dist/blender/main.py',
+            'dist/blender/distance.py', 'dist/blender/distance_mesh.py', 'dist/blender/distance_samples.py',
+            'dist/blender/distance_sections.py', 'dist/blender/stack.py', 'dist/blender/stack_checks.py',
+            'dist/blender/stack_controls.py', 'dist/blender/stack_layers.py',
           ];
           assert.deepEqual(files.sort(), expected.map(file => `package/${file}`).sort());
           NODE

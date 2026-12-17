@@ -1,4 +1,4 @@
-import { copyFile, readFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { build } from "esbuild";
 import manifest from "./package.json" with { type: "json" };
 
@@ -14,6 +14,11 @@ await build({ ...host, entryPoints: ["src/engine/worker.ts"] });
 if (!process.argv.includes("--worker")) {
   await build({ ...host, entryPoints: ["src/index.ts"] });
   await copyFile("src/blender/convert.py", "dist/convert.py");
+  const resources = "packages/sculta-blender-exporter/blender";
+  await mkdir("dist/blender", { recursive: true });
+  for (const file of await readdir(resources)) {
+    if (file.endsWith(".py")) await copyFile(`${resources}/${file}`, `dist/blender/${file}`);
+  }
   await build({
     entryPoints: ["src/client/index.tsx"],
     bundle: true,
