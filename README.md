@@ -58,11 +58,32 @@ Select a revision and choose **Export**. Pick the whole model or one part, choos
 | Continue in CAD | STEP / STP | Two extensions for the same format |
 | Prepare a print | STL / 3MF | Open the file in your slicer to check scale and orientation |
 | Exchange a mesh | OBJ / FBX | OBJ exports geometry without an MTL file. Static FBX requires Blender. |
+| Edit modifiers in Blender | BLEND | Rebuild supported operations from the selected revision’s modeling history |
 | Share an image | SVG / PNG | A vector drawing or a raster render |
 
 **Entire model includes all parts, even those hidden manually or by isolation.** To export one part, select it under **Include**. Neither the current selection nor the preview camera changes the export.
 
-For **static FBX**, open **Plugins → DSH Sculta Studio**, enter the absolute path to a trusted local Blender executable and verify it. Reopen Export and approve Blender for that export. Other formats do not require Blender.
+The eight native formats above work without Blender. For **static FBX** (materials may differ) or **BLEND**, open **Plugins → DSH Sculta Studio**, enter the absolute path to a trusted local Blender executable and choose **Test and save**. Studio doesn’t install Blender. It tests each format separately; retest older FBX settings for BLEND. Reopen **Export**. Each conversion requires your approval, even when requested by the assistant.
+
+### Export a Blender project
+
+1. Choose **BLEND** and a new path such as `mount.blend`. **Analyze .blend export** previews the result without running Blender or writing a file.
+2. Check each **Needs baking** reason. Baking keeps the final mesh but removes **all modifiers on that part**. Nothing is preselected. To continue, choose **Allow baking this part** for each affected part, then **Review selection**. If every part is baked, the project is fully static.
+3. Check the revision, scope, path and losses before approving **Save new file**. Studio reopens the project to verify it. If it finds another part needs baking, nothing is delivered. Review the updated list, select again and approve a new export.
+
+![Reviewing a mix of editable and baked parts before saving](https://raw.githubusercontent.com/WeirLabs/dsh-sculta-studio/main/assets/readme/blend-review.webp)
+
+The assistant can request `sculta_export` with `format: "blend"`. `allowBake` lists part IDs, not permission to run Blender. Check the model’s export records for engine and Blender versions, retained modifiers, base meshes and baking reasons. Studio only creates new files in the authorized local workspace (32 MiB maximum); it doesn’t publish remotely.
+
+### Move a hole in Blender 4.5.18 LTS
+
+Select the plate and find the cutter in **Modifiers → Boolean → Difference → Object**. Don’t apply the modifier. In the Outliner, expand **Sculta Controls**, click the eye beside the cutter (`02 cut · Mount` here) and select only that object. In Object Mode, press `G`, then `X` in the viewport, move right and click to confirm. The old hole fills in. Toggle the Boolean’s viewport icon to hide and restore that hole.
+
+| Original plate | After moving the cutter |
+| :--- | :--- |
+| ![Plate with unapplied Boolean modifiers](https://raw.githubusercontent.com/WeirLabs/dsh-sculta-studio/main/assets/readme/blend-original.webp) | ![Wireframe cutter and hole moved together](https://raw.githubusercontent.com/WeirLabs/dsh-sculta-studio/main/assets/readme/blend-moved.webp) |
+
+Supported cases include Booleans, linear and radial arrays, mirrors, selected-edge bevels, shells, solidify, subdivision and revolved profiles. Overlapping copies may not match; remeshing requires baking. This isn’t a lossless CAD round trip or a way to recover operations from GLB. See the [standalone exporter guide (Chinese)](packages/sculta-blender-exporter/README.md) for parameter limits and local CLI (`analyze`, `export`) and Node API (`analyze`, `exportBlend`) examples without DSH.
 
 ## Engine versions
 

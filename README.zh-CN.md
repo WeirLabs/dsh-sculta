@@ -58,11 +58,32 @@ dsh plugin --profile desktop add dsh-sculta-studio@latest
 | 继续 CAD 设计 | STEP / STP | 同一种格式的两种扩展名 |
 | 准备 3D 打印 | STL / 3MF | 导入切片软件后检查尺寸和朝向 |
 | 交换网格模型 | OBJ / FBX | OBJ 只导出几何体，不附带 MTL 文件；静态 FBX 需要 Blender |
+| 在 Blender 中调整修改器 | BLEND | 根据所选修订的建模历史重建支持的操作 |
 | 分享图片 | SVG / PNG | 分别用于矢量图纸和渲染图 |
 
 **「整个模型」会包含所有部件，即使它们已隐藏或在隔离模式下不可见。** 要单独导出一个部件，请在「范围」中选择它。预览中的选中项和相机设置不影响导出结果。
 
-导出**静态 FBX** 前，在「插件 → DSH Sculta Studio」中输入本机可信 Blender 可执行文件的绝对路径并完成检测。重新打开导出面板，确认允许本次运行 Blender。其他格式不需要 Blender。
+上表中的八种原生格式无需 Blender。导出**静态 FBX**（材质可能有差异）或 **BLEND** 前，在「插件 → DSH Sculta Studio」中输入本机可信 Blender 可执行文件的绝对路径，点「检测并保存」。插件不会安装 Blender。两种格式分别检测；如果以前只检测过 FBX，请重新检测以启用 BLEND。重新打开「导出」面板。每次转换都需要你授权，助手发起的请求也不例外。
+
+### 导出 Blender 工程
+
+1. 选择 BLEND，输入 `mount.blend` 等新路径。点「分析 .blend 导出」查看预计结果。分析不会运行 Blender，也不会写文件。
+2. 逐件查看「待烘焙」的原因。烘焙会保留最终网格，但**该部件会失去全部修改器**。默认不勾选。若接受，请逐件勾选「允许烘焙此部件」，再点「核对选择」。如果全部部件都烘焙，工程就是全静态的。
+3. 确认修订、范围、路径和损失后，授权本次运行并点「保存新文件」。插件会重开工程进行验证。若发现还有其他部件需要烘焙，本次不交付文件。请查看更新后的清单，重新勾选并再次授权导出。
+
+![保存前核对混合导出中的可编辑部件和烘焙部件](https://raw.githubusercontent.com/WeirLabs/dsh-sculta-studio/main/assets/readme/blend-review-zh.webp)
+
+助手可通过 `sculta_export` 请求 `format: "blend"`。`allowBake` 只列出部件 ID，不能代替运行授权。在模型的导出记录中可查引擎和 Blender 版本、保留的修改器、基础网格和烘焙原因。插件仅在获授权的本地工作区新建文件（上限 32 MiB），不会远程发布。
+
+### 在 Blender 4.5.18 LTS 中移动一个孔
+
+选中板，在「修改器 → 布尔 → 差集 → 物体」中找到切割体，不要应用修改器。在大纲视图展开 **Sculta Controls**，点亮对应切割体（图中为 `02 cut · Mount`）旁的眼睛，只选中它。在物体模式下，将鼠标移到视口，依次按 `G`、`X`，向右移动后单击确认。孔会跟着移动，原孔自动填回。切换该布尔修改器的视口显示开关，可关闭和恢复这个孔。
+
+| 原始板件 | 移动切割体后 |
+| :--- | :--- |
+| ![板件和未应用的布尔修改器](https://raw.githubusercontent.com/WeirLabs/dsh-sculta-studio/main/assets/readme/blend-original.webp) | ![线框切割体和孔一起移动](https://raw.githubusercontent.com/WeirLabs/dsh-sculta-studio/main/assets/readme/blend-moved.webp) |
+
+支持一定参数范围内的布尔、直线和径向阵列、镜像、选边倒角、抽壳、加厚、细分和轮廓旋转成型。副本重叠时结果可能不等价，重网格需要烘焙。不支持无损 CAD 往返，也不能从成品 GLB 反推建模操作。参数限制及无需 DSH 的本地 CLI（`analyze`、`export`）和 Node API（`analyze`、`exportBlend`）示例见[独立导出包使用指南](packages/sculta-blender-exporter/README.md)。
 
 ## 引擎版本
 
